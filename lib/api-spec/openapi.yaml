@@ -20,8 +20,41 @@ tags:
     description: Messaging operations
   - name: conversations
     description: Conversation operations
+  - name: storage
+    description: File upload and serving
 
 paths:
+  /storage/uploads/request-url:
+    post:
+      operationId: requestUploadUrl
+      tags: [storage]
+      summary: Request a presigned URL for file upload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequestUploadUrlBody"
+      responses:
+        "200":
+          description: Presigned upload URL generated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestUploadUrlResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /healthz:
     get:
       operationId: healthCheck
@@ -865,7 +898,7 @@ components:
 
     Message:
       type: object
-      required: [id, senderId, receiverId, content, isRead, deletedForSender, deletedForReceiver, createdAt]
+      required: [id, senderId, receiverId, content, messageType, isRead, deletedForSender, deletedForReceiver, createdAt]
       properties:
         id:
           type: integer
@@ -875,6 +908,27 @@ components:
           type: integer
         content:
           type: string
+        messageType:
+          type: string
+          description: "text | image | video | audio | voice | document | location"
+        fileUrl:
+          type: ["string", "null"]
+        fileName:
+          type: ["string", "null"]
+        fileMimeType:
+          type: ["string", "null"]
+        fileSize:
+          type: ["integer", "null"]
+        locationLat:
+          type: ["number", "null"]
+        locationLng:
+          type: ["number", "null"]
+        locationName:
+          type: ["string", "null"]
+        replyToMessageId:
+          type: ["integer", "null"]
+        replyToMessage:
+          $ref: "#/components/schemas/ReplyToMessage"
         isRead:
           type: boolean
         isEdited:
@@ -888,13 +942,70 @@ components:
         updatedAt:
           type: string
 
+    ReplyToMessage:
+      type: object
+      properties:
+        id:
+          type: integer
+        senderId:
+          type: integer
+        content:
+          type: string
+        messageType:
+          type: string
+        fileName:
+          type: ["string", "null"]
+
     SendMessageBody:
       type: object
-      required: [content]
       properties:
         content:
           type: string
+          default: ""
+        messageType:
+          type: string
+          default: "text"
+        fileUrl:
+          type: ["string", "null"]
+        fileName:
+          type: ["string", "null"]
+        fileMimeType:
+          type: ["string", "null"]
+        fileSize:
+          type: ["integer", "null"]
+        locationLat:
+          type: ["number", "null"]
+        locationLng:
+          type: ["number", "null"]
+        locationName:
+          type: ["string", "null"]
+        replyToMessageId:
+          type: ["integer", "null"]
+
+    RequestUploadUrlBody:
+      type: object
+      required: [name, size, contentType]
+      properties:
+        name:
+          type: string
           minLength: 1
+        size:
+          type: integer
+          minimum: 1
+        contentType:
+          type: string
+          minLength: 1
+
+    RequestUploadUrlResponse:
+      type: object
+      required: [uploadURL, objectPath]
+      properties:
+        uploadURL:
+          type: string
+        objectPath:
+          type: string
+        metadata:
+          $ref: "#/components/schemas/RequestUploadUrlBody"
 
     EditMessageBody:
       type: object

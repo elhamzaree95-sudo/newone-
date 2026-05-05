@@ -118,11 +118,39 @@ export interface BlockUserBody {
   userId: number;
 }
 
+export interface ReplyToMessage {
+  id?: number;
+  senderId?: number;
+  content?: string;
+  messageType?: string;
+  /** @nullable */
+  fileName?: string | null;
+}
+
 export interface Message {
   id: number;
   senderId: number;
   receiverId: number;
   content: string;
+  /** text | image | video | audio | voice | document | location */
+  messageType: string;
+  /** @nullable */
+  fileUrl?: string | null;
+  /** @nullable */
+  fileName?: string | null;
+  /** @nullable */
+  fileMimeType?: string | null;
+  /** @nullable */
+  fileSize?: number | null;
+  /** @nullable */
+  locationLat?: number | null;
+  /** @nullable */
+  locationLng?: number | null;
+  /** @nullable */
+  locationName?: string | null;
+  /** @nullable */
+  replyToMessageId?: number | null;
+  replyToMessage?: ReplyToMessage;
   isRead: boolean;
   isEdited?: boolean;
   deletedForSender: boolean;
@@ -132,8 +160,39 @@ export interface Message {
 }
 
 export interface SendMessageBody {
+  content?: string;
+  messageType?: string;
+  /** @nullable */
+  fileUrl?: string | null;
+  /** @nullable */
+  fileName?: string | null;
+  /** @nullable */
+  fileMimeType?: string | null;
+  /** @nullable */
+  fileSize?: number | null;
+  /** @nullable */
+  locationLat?: number | null;
+  /** @nullable */
+  locationLng?: number | null;
+  /** @nullable */
+  locationName?: string | null;
+  /** @nullable */
+  replyToMessageId?: number | null;
+}
+
+export interface RequestUploadUrlBody {
   /** @minLength 1 */
-  content: string;
+  name: string;
+  /** @minimum 1 */
+  size: number;
+  /** @minLength 1 */
+  contentType: string;
+}
+
+export interface RequestUploadUrlResponse {
+  uploadURL: string;
+  objectPath: string;
+  metadata?: RequestUploadUrlBody;
 }
 
 export interface EditMessageBody {

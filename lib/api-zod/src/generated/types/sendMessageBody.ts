@@ -7,6 +7,22 @@
  */
 
 export interface SendMessageBody {
-  /** @minLength 1 */
-  content: string;
+  content?: string;
+  messageType?: string;
+  /** @nullable */
+  fileUrl?: string | null;
+  /** @nullable */
+  fileName?: string | null;
+  /** @nullable */
+  fileMimeType?: string | null;
+  /** @nullable */
+  fileSize?: number | null;
+  /** @nullable */
+  locationLat?: number | null;
+  /** @nullable */
+  locationLng?: number | null;
+  /** @nullable */
+  locationName?: string | null;
+  /** @nullable */
+  replyToMessageId?: number | null;
 }

@@ -8,6 +8,28 @@
 import * as zod from "zod";
 
 /**
+ * @summary Request a presigned URL for file upload
+ */
+
+export const RequestUploadUrlBody = zod.object({
+  name: zod.string().min(1),
+  size: zod.number().min(1),
+  contentType: zod.string().min(1),
+});
+
+export const RequestUploadUrlResponse = zod.object({
+  uploadURL: zod.string(),
+  objectPath: zod.string(),
+  metadata: zod
+    .object({
+      name: zod.string().min(1),
+      size: zod.number().min(1),
+      contentType: zod.string().min(1),
+    })
+    .optional(),
+});
+
+/**
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
@@ -405,6 +427,26 @@ export const GetMessagesResponseItem = zod.object({
   senderId: zod.number(),
   receiverId: zod.number(),
   content: zod.string(),
+  messageType: zod
+    .string()
+    .describe("text | image | video | audio | voice | document | location"),
+  fileUrl: zod.string().nullish(),
+  fileName: zod.string().nullish(),
+  fileMimeType: zod.string().nullish(),
+  fileSize: zod.number().nullish(),
+  locationLat: zod.number().nullish(),
+  locationLng: zod.number().nullish(),
+  locationName: zod.string().nullish(),
+  replyToMessageId: zod.number().nullish(),
+  replyToMessage: zod
+    .object({
+      id: zod.number().optional(),
+      senderId: zod.number().optional(),
+      content: zod.string().optional(),
+      messageType: zod.string().optional(),
+      fileName: zod.string().nullish(),
+    })
+    .optional(),
   isRead: zod.boolean(),
   isEdited: zod.boolean().optional(),
   deletedForSender: zod.boolean(),
@@ -421,8 +463,20 @@ export const SendMessageParams = zod.object({
   friendId: zod.coerce.number(),
 });
 
+export const sendMessageBodyContentDefault = ``;
+export const sendMessageBodyMessageTypeDefault = `text`;
+
 export const SendMessageBody = zod.object({
-  content: zod.string().min(1),
+  content: zod.string().default(sendMessageBodyContentDefault),
+  messageType: zod.string().default(sendMessageBodyMessageTypeDefault),
+  fileUrl: zod.string().nullish(),
+  fileName: zod.string().nullish(),
+  fileMimeType: zod.string().nullish(),
+  fileSize: zod.number().nullish(),
+  locationLat: zod.number().nullish(),
+  locationLng: zod.number().nullish(),
+  locationName: zod.string().nullish(),
+  replyToMessageId: zod.number().nullish(),
 });
 
 /**
@@ -453,6 +507,26 @@ export const EditMessageResponse = zod.object({
   senderId: zod.number(),
   receiverId: zod.number(),
   content: zod.string(),
+  messageType: zod
+    .string()
+    .describe("text | image | video | audio | voice | document | location"),
+  fileUrl: zod.string().nullish(),
+  fileName: zod.string().nullish(),
+  fileMimeType: zod.string().nullish(),
+  fileSize: zod.number().nullish(),
+  locationLat: zod.number().nullish(),
+  locationLng: zod.number().nullish(),
+  locationName: zod.string().nullish(),
+  replyToMessageId: zod.number().nullish(),
+  replyToMessage: zod
+    .object({
+      id: zod.number().optional(),
+      senderId: zod.number().optional(),
+      content: zod.string().optional(),
+      messageType: zod.string().optional(),
+      fileName: zod.string().nullish(),
+    })
+    .optional(),
   isRead: zod.boolean(),
   isEdited: zod.boolean().optional(),
   deletedForSender: zod.boolean(),

@@ -18,9 +18,16 @@ import { AppLayout } from "@/components/AppLayout";
 import { UserAvatar } from "@/components/UserAvatar";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Send, Check, CheckCheck, Edit2, Trash2, X, Loader2 } from "lucide-react";
+import {
+  Send, Check, CheckCheck, Edit2, Trash2, X, Loader2,
+  Paperclip, Image, Video, Music, FileText, MapPin, Mic,
+  MicOff, Reply, Download, Play, Pause,
+} from "lucide-react";
 import { format, isToday, isYesterday } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
+import { useFileUpload } from "@/hooks/use-file-upload";
+
+// ---------- helpers ----------
 
 function TypingIndicator() {
   return (
@@ -35,8 +42,7 @@ function TypingIndicator() {
 }
 
 function formatMsgTime(dateStr: string) {
-  const d = new Date(dateStr);
-  return format(d, "HH:mm");
+  return format(new Date(dateStr), "HH:mm");
 }
 
 function formatDayLabel(dateStr: string): string {
@@ -45,6 +51,332 @@ function formatDayLabel(dateStr: string): string {
   if (isYesterday(d)) return "Yesterday";
   return format(d, "MMMM d, yyyy");
 }
+
+function formatFileSize(bytes: number | null | undefined): string {
+  if (!bytes) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function getFileUrl(path: string | null | undefined): string {
+  if (!path) return "";
+  if (path.startsWith("http")) return path;
+  if (path.startsWith("/objects/")) return `/api/storage${path}`;
+  return path;
+}
+
+// ---------- media renderers ----------
+
+function ImageMessage({ msg, isMine }: { msg: Message; isMine: boolean }) {
+  return (
+    <div className="max-w-xs">
+      {msg.content && (
+        <p className={`text-sm mb-1 px-1 ${isMine ? "text-primary-foreground" : "text-foreground"}`}>{msg.content}</p>
+      )}
+      <img
+        src={getFileUrl(msg.fileUrl)}
+        alt={msg.fileName ?? "image"}
+        className="rounded-xl max-w-full max-h-64 object-cover cursor-pointer"
+        onClick={() => window.open(getFileUrl(msg.fileUrl), "_blank")}
+      />
+    </div>
+  );
+}
+
+function VideoMessage({ msg, isMine }: { msg: Message; isMine: boolean }) {
+  return (
+    <div className="max-w-xs">
+      {msg.content && (
+        <p className={`text-sm mb-1 px-1 ${isMine ? "text-primary-foreground" : "text-foreground"}`}>{msg.content}</p>
+      )}
+      <video
+        src={getFileUrl(msg.fileUrl)}
+        controls
+        className="rounded-xl max-w-full max-h-64"
+      />
+    </div>
+  );
+}
+
+function AudioMessage({ msg, isMine }: { msg: Message; isMine: boolean }) {
+  const [playing, setPlaying] = useState(false);
+  const audioRef = useRef<HTMLAudioElement>(null);
+
+  const toggle = () => {
+    if (!audioRef.current) return;
+    if (playing) {
+      audioRef.current.pause();
+    } else {
+      audioRef.current.play();
+    }
+    setPlaying(!playing);
+  };
+
+  return (
+    <div className={`flex items-center gap-2 min-w-[180px] ${isMine ? "text-primary-foreground" : "text-foreground"}`}>
+      <button onClick={toggle} className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${isMine ? "bg-primary-foreground/20 hover:bg-primary-foreground/30" : "bg-muted hover:bg-muted/80"}`}>
+        {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+      </button>
+      <div className="flex-1 min-w-0">
+        <div className={`text-xs font-medium truncate ${isMine ? "text-primary-foreground" : "text-foreground"}`}>
+          {msg.messageType === "voice" ? "Voice message" : (msg.fileName ?? "Audio")}
+        </div>
+        {msg.fileSize && (
+          <div className={`text-[10px] ${isMine ? "text-primary-foreground/60" : "text-muted-foreground"}`}>{formatFileSize(msg.fileSize)}</div>
+        )}
+      </div>
+      <audio
+        ref={audioRef}
+        src={getFileUrl(msg.fileUrl)}
+        onEnded={() => setPlaying(false)}
+        className="hidden"
+      />
+    </div>
+  );
+}
+
+function DocumentMessage({ msg, isMine }: { msg: Message; isMine: boolean }) {
+  return (
+    <a
+      href={getFileUrl(msg.fileUrl)}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`flex items-center gap-2 min-w-[160px] hover:opacity-80 transition-opacity`}
+    >
+      <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${isMine ? "bg-primary-foreground/20" : "bg-muted"}`}>
+        <FileText className="w-4 h-4" />
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className={`text-sm font-medium truncate ${isMine ? "text-primary-foreground" : "text-foreground"}`}>{msg.fileName ?? "Document"}</div>
+        {msg.fileSize && (
+          <div className={`text-[10px] ${isMine ? "text-primary-foreground/60" : "text-muted-foreground"}`}>{formatFileSize(msg.fileSize)}</div>
+        )}
+      </div>
+      <Download className="w-4 h-4 flex-shrink-0 opacity-60" />
+    </a>
+  );
+}
+
+function LocationMessage({ msg, isMine }: { msg: Message; isMine: boolean }) {
+  const lat = msg.locationLat;
+  const lng = msg.locationLng;
+  if (lat == null || lng == null) return null;
+  const mapsUrl = `https://www.google.com/maps?q=${lat},${lng}`;
+  const staticMapUrl = `https://maps.googleapis.com/maps/api/staticmap?center=${lat},${lng}&zoom=14&size=280x140&markers=${lat},${lng}`;
+
+  return (
+    <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="block rounded-xl overflow-hidden hover:opacity-90 transition-opacity max-w-xs">
+      <div className={`flex items-center gap-2 px-3 py-2 ${isMine ? "bg-primary-foreground/10" : "bg-muted"}`}>
+        <MapPin className="w-4 h-4 text-red-500 flex-shrink-0" />
+        <span className={`text-sm font-medium ${isMine ? "text-primary-foreground" : "text-foreground"}`}>{msg.locationName ?? "Location"}</span>
+      </div>
+      <div className={`text-xs px-3 py-1 ${isMine ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
+        {Number(lat).toFixed(5)}, {Number(lng).toFixed(5)}
+      </div>
+    </a>
+  );
+}
+
+function MessageContent({ msg, isMine }: { msg: Message; isMine: boolean }) {
+  switch (msg.messageType) {
+    case "image": return <ImageMessage msg={msg} isMine={isMine} />;
+    case "video": return <VideoMessage msg={msg} isMine={isMine} />;
+    case "audio":
+    case "voice": return <AudioMessage msg={msg} isMine={isMine} />;
+    case "document": return <DocumentMessage msg={msg} isMine={isMine} />;
+    case "location": return <LocationMessage msg={msg} isMine={isMine} />;
+    default:
+      return <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">{msg.content}</p>;
+  }
+}
+
+function ReplyPreview({ msg, isMine }: { msg: Message; isMine: boolean }) {
+  const reply = msg.replyToMessage;
+  if (!reply) return null;
+
+  const replyText = reply.messageType === "text"
+    ? reply.content
+    : reply.messageType === "image" ? "📷 Photo"
+    : reply.messageType === "video" ? "🎥 Video"
+    : reply.messageType === "audio" ? "🎵 Audio"
+    : reply.messageType === "voice" ? "🎤 Voice message"
+    : reply.messageType === "document" ? `📄 ${reply.fileName ?? "Document"}`
+    : reply.messageType === "location" ? "📍 Location"
+    : reply.content;
+
+  return (
+    <div className={`mb-1.5 px-2 py-1 rounded-lg border-l-2 ${isMine ? "border-primary-foreground/50 bg-primary-foreground/10" : "border-primary bg-muted"}`}>
+      <p className={`text-[10px] font-semibold mb-0.5 ${isMine ? "text-primary-foreground/70" : "text-primary"}`}>
+        {reply.senderId === msg.senderId ? "You" : "Them"}
+      </p>
+      <p className={`text-xs truncate ${isMine ? "text-primary-foreground/80" : "text-muted-foreground"}`}>{replyText}</p>
+    </div>
+  );
+}
+
+// ---------- voice recorder ----------
+
+function useVoiceRecorder() {
+  const [isRecording, setIsRecording] = useState(false);
+  const [duration, setDuration] = useState(0);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const start = async (): Promise<boolean> => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      chunksRef.current = [];
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
+      recorder.start();
+      mediaRecorderRef.current = recorder;
+      setIsRecording(true);
+      setDuration(0);
+      timerRef.current = setInterval(() => setDuration((d) => d + 1), 1000);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const stop = (): Promise<File | null> => {
+    return new Promise((resolve) => {
+      const recorder = mediaRecorderRef.current;
+      if (!recorder) { resolve(null); return; }
+      recorder.onstop = () => {
+        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
+        const file = new File([blob], `voice-${Date.now()}.webm`, { type: "audio/webm" });
+        resolve(file);
+        recorder.stream.getTracks().forEach((t) => t.stop());
+      };
+      recorder.stop();
+      setIsRecording(false);
+      if (timerRef.current) clearInterval(timerRef.current);
+      mediaRecorderRef.current = null;
+    });
+  };
+
+  const cancel = () => {
+    const recorder = mediaRecorderRef.current;
+    if (recorder) {
+      recorder.stop();
+      recorder.stream.getTracks().forEach((t) => t.stop());
+    }
+    setIsRecording(false);
+    setDuration(0);
+    if (timerRef.current) clearInterval(timerRef.current);
+    mediaRecorderRef.current = null;
+  };
+
+  return { isRecording, duration, start, stop, cancel };
+}
+
+// ---------- attachment menu ----------
+
+interface AttachMenuProps {
+  onFile: (file: File, type: "image" | "video" | "audio" | "document") => void;
+  onLocation: () => void;
+  onClose: () => void;
+}
+
+function AttachMenu({ onFile, onLocation, onClose }: AttachMenuProps) {
+  const makeInputRef = (accept: string, type: "image" | "video" | "audio" | "document") => {
+    const el = document.createElement("input");
+    el.type = "file";
+    el.accept = accept;
+    el.onchange = () => {
+      const f = el.files?.[0];
+      if (f) onFile(f, type);
+      onClose();
+    };
+    el.click();
+  };
+
+  return (
+    <div className="absolute bottom-full mb-2 left-0 bg-popover border border-border rounded-xl shadow-lg p-2 flex flex-col gap-1 z-10 min-w-[160px]">
+      <button onClick={() => makeInputRef("image/*", "image")} className="flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-accent text-sm text-left">
+        <Image className="w-4 h-4 text-blue-500" /> Photo
+      </button>
+      <button onClick={() => makeInputRef("video/*", "video")} className="flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-accent text-sm text-left">
+        <Video className="w-4 h-4 text-purple-500" /> Video
+      </button>
+      <button onClick={() => makeInputRef("audio/*", "audio")} className="flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-accent text-sm text-left">
+        <Music className="w-4 h-4 text-green-500" /> Audio
+      </button>
+      <button onClick={() => makeInputRef("*/*", "document")} className="flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-accent text-sm text-left">
+        <FileText className="w-4 h-4 text-orange-500" /> Document
+      </button>
+      <div className="h-px bg-border mx-1" />
+      <button onClick={() => { onLocation(); onClose(); }} className="flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-accent text-sm text-left">
+        <MapPin className="w-4 h-4 text-red-500" /> Location
+      </button>
+    </div>
+  );
+}
+
+// ---------- location picker ----------
+
+function LocationPicker({ onConfirm, onCancel }: { onConfirm: (lat: number, lng: number, name: string) => void; onCancel: () => void }) {
+  const [loading, setLoading] = useState(true);
+  const [lat, setLat] = useState<number | null>(null);
+  const [lng, setLng] = useState<number | null>(null);
+  const [name, setName] = useState("My Location");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLat(pos.coords.latitude);
+        setLng(pos.coords.longitude);
+        setLoading(false);
+      },
+      () => {
+        setError("Could not get location. Please allow location access.");
+        setLoading(false);
+      },
+    );
+  }, []);
+
+  return (
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-4">
+      <div className="bg-card border border-border rounded-2xl p-5 w-full max-w-sm">
+        <div className="flex items-center gap-2 mb-4">
+          <MapPin className="w-5 h-5 text-red-500" />
+          <h3 className="font-semibold text-sm">Share Location</h3>
+        </div>
+        {loading ? (
+          <div className="flex items-center justify-center py-6">
+            <Loader2 className="w-5 h-5 animate-spin text-primary" />
+          </div>
+        ) : error ? (
+          <p className="text-sm text-destructive mb-4">{error}</p>
+        ) : (
+          <>
+            <div className="bg-muted rounded-xl p-3 mb-3 text-sm font-mono text-muted-foreground">
+              {lat?.toFixed(5)}, {lng?.toFixed(5)}
+            </div>
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Location name (optional)"
+              className="mb-4"
+            />
+          </>
+        )}
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={onCancel} className="flex-1">Cancel</Button>
+          <Button onClick={() => lat != null && lng != null && onConfirm(lat, lng, name)} disabled={loading || lat == null} className="flex-1">
+            Send
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------- main component ----------
 
 export default function ChatPage() {
   const params = useParams<{ friendId: string }>();
@@ -56,11 +388,17 @@ export default function ChatPage() {
   const { toast } = useToast();
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { uploadFile, isUploading, uploadProgress } = useFileUpload();
 
   const [input, setInput] = useState("");
   const [editingMessage, setEditingMessage] = useState<Message | null>(null);
   const [editContent, setEditContent] = useState("");
   const [hoveredMessageId, setHoveredMessageId] = useState<number | null>(null);
+  const [replyingTo, setReplyingTo] = useState<Message | null>(null);
+  const [showAttachMenu, setShowAttachMenu] = useState(false);
+  const [showLocationPicker, setShowLocationPicker] = useState(false);
+
+  const { isRecording, duration, start: startRecording, stop: stopRecording, cancel: cancelRecording } = useVoiceRecorder();
 
   const { data: conversation, isError: convError } = useGetConversation(friendId, {
     query: { enabled: !!friendId, queryKey: ["getConversation", friendId] },
@@ -77,7 +415,6 @@ export default function ChatPage() {
   const editMessage = useEditMessage();
   const deleteMessage = useDeleteMessage();
 
-  // Redirect if not friends
   useEffect(() => {
     if (convError) {
       toast({ title: "Cannot open chat", description: "You are not friends with this user.", variant: "destructive" });
@@ -85,12 +422,10 @@ export default function ChatPage() {
     }
   }, [convError, setLocation, toast]);
 
-  // Auto-scroll on new messages
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  // Mark as read when viewing
   useEffect(() => {
     if (!friendId || !messages || messages.length === 0) return;
     const hasUnread = messages.some((m) => m.senderId === friendId && !m.isRead);
@@ -106,30 +441,32 @@ export default function ChatPage() {
     }
   }, [messages, friendId]);
 
+  const addMessageToCache = useCallback((msg: Message) => {
+    queryClient.setQueryData(getGetMessagesQueryKey(friendId), (old: Message[] | undefined) => {
+      if (!old) return [msg];
+      if (old.find((m) => m.id === msg.id)) return old;
+      return [...old, msg];
+    });
+    queryClient.invalidateQueries({ queryKey: getListConversationsQueryKey() });
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [friendId, queryClient]);
+
   const handleSend = () => {
     const content = input.trim();
     if (!content) return;
     setInput("");
-
     if (socket) socket.emit("typing", { toUserId: friendId, isTyping: false });
 
     sendMessage.mutate(
-      { friendId, data: { content } },
+      { friendId, data: { content, messageType: "text", replyToMessageId: replyingTo?.id ?? null } },
       {
-        onSuccess: (msg) => {
-          queryClient.setQueryData(getGetMessagesQueryKey(friendId), (old: Message[] | undefined) => {
-            if (!old) return [msg];
-            if (old.find((m) => m.id === msg.id)) return old;
-            return [...old, msg];
-          });
-          queryClient.invalidateQueries({ queryKey: getListConversationsQueryKey() });
-          messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-        },
+        onSuccess: addMessageToCache,
         onError: (err: any) => {
           toast({ title: "Send failed", description: err?.data?.error ?? "Error", variant: "destructive" });
         },
       },
     );
+    setReplyingTo(null);
   };
 
   const handleTyping = (val: string) => {
@@ -140,6 +477,71 @@ export default function ChatPage() {
     typingTimeoutRef.current = setTimeout(() => {
       socket.emit("typing", { toUserId: friendId, isTyping: false });
     }, 2000);
+  };
+
+  const handleFileUpload = async (file: File, type: "image" | "video" | "audio" | "document") => {
+    try {
+      const result = await uploadFile(file);
+      sendMessage.mutate(
+        {
+          friendId,
+          data: {
+            content: "",
+            messageType: type,
+            fileUrl: result.objectPath,
+            fileName: result.fileName,
+            fileMimeType: result.fileMimeType,
+            fileSize: result.fileSize,
+            replyToMessageId: replyingTo?.id ?? null,
+          },
+        },
+        {
+          onSuccess: addMessageToCache,
+          onError: (err: any) => {
+            toast({ title: "Send failed", description: err?.data?.error ?? "Error", variant: "destructive" });
+          },
+        },
+      );
+      setReplyingTo(null);
+    } catch (err: any) {
+      toast({ title: "Upload failed", description: err?.message ?? "Could not upload file", variant: "destructive" });
+    }
+  };
+
+  const handleVoiceToggle = async () => {
+    if (isRecording) {
+      const file = await stopRecording();
+      if (file) await handleFileUpload(file, "audio");
+    } else {
+      const ok = await startRecording();
+      if (!ok) {
+        toast({ title: "Microphone unavailable", description: "Please allow microphone access.", variant: "destructive" });
+      }
+    }
+  };
+
+  const handleLocation = (lat: number, lng: number, name: string) => {
+    sendMessage.mutate(
+      {
+        friendId,
+        data: {
+          content: "",
+          messageType: "location",
+          locationLat: lat,
+          locationLng: lng,
+          locationName: name,
+          replyToMessageId: replyingTo?.id ?? null,
+        },
+      },
+      {
+        onSuccess: addMessageToCache,
+        onError: (err: any) => {
+          toast({ title: "Send failed", description: err?.data?.error ?? "Error", variant: "destructive" });
+        },
+      },
+    );
+    setReplyingTo(null);
+    setShowLocationPicker(false);
   };
 
   const handleEditSave = () => {
@@ -188,6 +590,7 @@ export default function ChatPage() {
 
   const friendTyping = typingUsers.has(friendId);
   const friend = conversation?.user;
+  const busy = isUploading || sendMessage.isPending;
 
   return (
     <AppLayout
@@ -199,14 +602,16 @@ export default function ChatPage() {
           <div className="flex items-center gap-2">
             <UserAvatar displayName={friend.displayName} avatarUrl={friend.avatarUrl} isOnline={friend.isOnline} size="sm" />
             <div className="hidden sm:block">
-              <p className="text-xs text-muted-foreground">{friend.isOnline ? "Online" : friend.lastSeen ? `Last seen ${format(new Date(friend.lastSeen), "HH:mm")}` : "Offline"}</p>
+              <p className="text-xs text-muted-foreground">
+                {friend.isOnline ? "Online" : (friend as any).lastSeen ? `Last seen ${format(new Date((friend as any).lastSeen), "HH:mm")}` : "Offline"}
+              </p>
             </div>
           </div>
         ) : undefined
       }
     >
       <div className="flex flex-col h-full overflow-hidden">
-        {/* Messages */}
+        {/* Messages area */}
         <div className="flex-1 overflow-y-auto px-3 sm:px-4 py-4 space-y-0.5">
           {isLoading && (
             <div className="flex items-center justify-center h-full">
@@ -222,7 +627,6 @@ export default function ChatPage() {
 
           {grouped.map(({ day, messages: dayMsgs }) => (
             <div key={day}>
-              {/* Day label */}
               <div className="flex items-center gap-3 my-4">
                 <div className="flex-1 h-px bg-border" />
                 <span className="text-xs text-muted-foreground font-medium px-2">{day}</span>
@@ -247,41 +651,43 @@ export default function ChatPage() {
                       )}
 
                       <div className="flex flex-col">
-                        <div className={`relative group px-3.5 py-2 rounded-2xl ${isMine ? "bg-primary text-primary-foreground rounded-br-sm" : "bg-card text-foreground border border-border rounded-bl-sm"}`}>
-                          <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">{msg.content}</p>
+                        <div className={`relative group px-3 py-2 rounded-2xl ${isMine ? "bg-primary text-primary-foreground rounded-br-sm" : "bg-card text-foreground border border-border rounded-bl-sm"}`}>
+                          {/* Reply preview */}
+                          {msg.replyToMessage && <ReplyPreview msg={msg} isMine={isMine} />}
+
+                          {/* Content */}
+                          <MessageContent msg={msg} isMine={isMine} />
+
                           {msg.isEdited && (
                             <span className={`text-[10px] ${isMine ? "text-primary-foreground/60" : "text-muted-foreground"} ml-1`}>(edited)</span>
                           )}
 
-                          {/* Action buttons */}
+                          {/* Action buttons on hover */}
                           {isHovered && (
                             <div className={`absolute top-0 ${isMine ? "left-0 -translate-x-full pr-2" : "right-0 translate-x-full pl-2"} flex items-center gap-1`}>
-                              {isMine && (
-                                <>
-                                  <button
-                                    data-testid={`button-edit-${msg.id}`}
-                                    onClick={() => { setEditingMessage(msg); setEditContent(msg.content); }}
-                                    className="w-7 h-7 flex items-center justify-center rounded-lg bg-card border border-border text-muted-foreground hover:text-foreground transition-colors"
-                                  >
-                                    <Edit2 className="w-3 h-3" />
-                                  </button>
-                                  <button
-                                    data-testid={`button-delete-${msg.id}`}
-                                    onClick={() => handleDelete(msg.id, true)}
-                                    className="w-7 h-7 flex items-center justify-center rounded-lg bg-card border border-border text-muted-foreground hover:text-destructive transition-colors"
-                                  >
-                                    <Trash2 className="w-3 h-3" />
-                                  </button>
-                                </>
-                              )}
-                              {!isMine && (
+                              <button
+                                onClick={() => setReplyingTo(msg)}
+                                className="w-7 h-7 flex items-center justify-center rounded-lg bg-card border border-border text-muted-foreground hover:text-foreground transition-colors"
+                                title="Reply"
+                              >
+                                <Reply className="w-3 h-3" />
+                              </button>
+                              {isMine && msg.messageType === "text" && (
                                 <button
-                                  onClick={() => handleDelete(msg.id, false)}
-                                  className="w-7 h-7 flex items-center justify-center rounded-lg bg-card border border-border text-muted-foreground hover:text-destructive transition-colors"
+                                  data-testid={`button-edit-${msg.id}`}
+                                  onClick={() => { setEditingMessage(msg); setEditContent(msg.content); }}
+                                  className="w-7 h-7 flex items-center justify-center rounded-lg bg-card border border-border text-muted-foreground hover:text-foreground transition-colors"
                                 >
-                                  <Trash2 className="w-3 h-3" />
+                                  <Edit2 className="w-3 h-3" />
                                 </button>
                               )}
+                              <button
+                                data-testid={`button-delete-${msg.id}`}
+                                onClick={() => handleDelete(msg.id, isMine)}
+                                className="w-7 h-7 flex items-center justify-center rounded-lg bg-card border border-border text-muted-foreground hover:text-destructive transition-colors"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
                             </div>
                           )}
                         </div>
@@ -306,6 +712,37 @@ export default function ChatPage() {
           <div ref={messagesEndRef} />
         </div>
 
+        {/* Upload progress bar */}
+        {isUploading && (
+          <div className="px-4 py-1 bg-background border-t border-border">
+            <div className="flex items-center gap-2">
+              <Loader2 className="w-3 h-3 animate-spin text-primary" />
+              <div className="flex-1 bg-muted rounded-full h-1.5">
+                <div className="bg-primary h-1.5 rounded-full transition-all" style={{ width: `${uploadProgress}%` }} />
+              </div>
+              <span className="text-xs text-muted-foreground">{uploadProgress}%</span>
+            </div>
+          </div>
+        )}
+
+        {/* Reply bar */}
+        {replyingTo && (
+          <div className="flex items-center gap-2 px-3 py-2 bg-accent border-t border-border">
+            <Reply className="w-4 h-4 text-primary flex-shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="text-[10px] font-semibold text-primary">
+                {replyingTo.senderId === user?.id ? "You" : friend?.displayName ?? "Them"}
+              </p>
+              <p className="text-xs text-muted-foreground truncate">
+                {replyingTo.messageType === "text" ? replyingTo.content : `[${replyingTo.messageType}]`}
+              </p>
+            </div>
+            <button onClick={() => setReplyingTo(null)} className="text-muted-foreground hover:text-foreground">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
         {/* Edit mode bar */}
         {editingMessage && (
           <div className="flex items-center gap-2 px-3 py-2 bg-accent border-t border-border">
@@ -317,7 +754,20 @@ export default function ChatPage() {
           </div>
         )}
 
-        {/* Input */}
+        {/* Voice recording bar */}
+        {isRecording && (
+          <div className="flex items-center gap-3 px-4 py-3 bg-destructive/10 border-t border-destructive/30">
+            <span className="w-2 h-2 bg-destructive rounded-full animate-pulse" />
+            <span className="text-sm font-medium text-destructive flex-1">
+              Recording... {Math.floor(duration / 60)}:{String(duration % 60).padStart(2, "0")}
+            </span>
+            <button onClick={cancelRecording} className="text-muted-foreground hover:text-destructive text-xs px-2 py-1 rounded-lg border border-border">
+              Cancel
+            </button>
+          </div>
+        )}
+
+        {/* Input area */}
         <div className="px-3 sm:px-4 py-3 border-t border-border bg-sidebar/30 flex-shrink-0">
           {editingMessage ? (
             <div className="flex gap-2">
@@ -338,27 +788,73 @@ export default function ChatPage() {
               </Button>
             </div>
           ) : (
-            <div className="flex gap-2">
+            <div className="flex gap-2 items-end relative">
+              {/* Attach menu */}
+              <div className="relative">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9 text-muted-foreground hover:text-foreground flex-shrink-0"
+                  onClick={() => setShowAttachMenu((v) => !v)}
+                  disabled={busy || isRecording}
+                  title="Attach file"
+                >
+                  <Paperclip className="w-4 h-4" />
+                </Button>
+                {showAttachMenu && (
+                  <AttachMenu
+                    onFile={(f, t) => { handleFileUpload(f, t); }}
+                    onLocation={() => setShowLocationPicker(true)}
+                    onClose={() => setShowAttachMenu(false)}
+                  />
+                )}
+              </div>
+
               <Input
                 value={input}
                 onChange={(e) => handleTyping(e.target.value)}
-                placeholder="Message..."
+                placeholder={isRecording ? "Recording voice..." : "Message..."}
                 data-testid="input-message"
                 className="flex-1 bg-background"
+                disabled={isRecording || busy}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
               />
+
+              {/* Voice button */}
               <Button
-                onClick={handleSend}
-                disabled={!input.trim() || sendMessage.isPending}
-                data-testid="button-send"
-                className="px-3"
+                variant={isRecording ? "destructive" : "ghost"}
+                size="icon"
+                className="h-9 w-9 flex-shrink-0"
+                onClick={handleVoiceToggle}
+                disabled={busy && !isRecording}
+                title={isRecording ? "Send voice message" : "Record voice message"}
               >
-                {sendMessage.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                {isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4 text-muted-foreground" />}
               </Button>
+
+              {/* Send button — only show when there's text */}
+              {input.trim() && (
+                <Button
+                  onClick={handleSend}
+                  disabled={busy}
+                  data-testid="button-send"
+                  className="px-3 h-9"
+                >
+                  {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                </Button>
+              )}
             </div>
           )}
         </div>
       </div>
+
+      {/* Location picker modal */}
+      {showLocationPicker && (
+        <LocationPicker
+          onConfirm={handleLocation}
+          onCancel={() => setShowLocationPicker(false)}
+        />
+      )}
     </AppLayout>
   );
 }

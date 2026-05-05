@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, text, boolean, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, text, boolean, timestamp, numeric } from "drizzle-orm/pg-core";
 import { usersTable } from "./users";
 
 export const messagesTable = pgTable("messages", {
@@ -9,7 +9,16 @@ export const messagesTable = pgTable("messages", {
   receiverId: integer("receiver_id")
     .notNull()
     .references(() => usersTable.id, { onDelete: "cascade" }),
-  content: text("content").notNull(),
+  content: text("content").notNull().default(""),
+  messageType: text("message_type").notNull().default("text"),
+  fileUrl: text("file_url"),
+  fileName: text("file_name"),
+  fileMimeType: text("file_mime_type"),
+  fileSize: integer("file_size"),
+  locationLat: numeric("location_lat", { precision: 10, scale: 7 }),
+  locationLng: numeric("location_lng", { precision: 10, scale: 7 }),
+  locationName: text("location_name"),
+  replyToMessageId: integer("reply_to_message_id"),
   isRead: boolean("is_read").notNull().default(false),
   isEdited: boolean("is_edited").notNull().default(false),
   deletedForSender: boolean("deleted_for_sender").notNull().default(false),
