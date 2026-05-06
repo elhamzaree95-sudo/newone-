@@ -2,123 +2,88 @@
 
 A fully-featured, secure, real-time social chat application inspired by WhatsApp/Telegram.
 
-## Architecture
-
-- **Monorepo** managed by pnpm workspaces
-- **Frontend**: React + Vite (`artifacts/chat-app`) at path `/`
-- **API Server**: Express 5 (`artifacts/api-server`) at path `/api`
-- **Database**: PostgreSQL via Drizzle ORM (`lib/db`)
-- **Real-time**: Socket.io (WebSocket path `/socket.io`)
-- **Auth**: JWT tokens stored in `localStorage` as `chatsphere_token`
-- **Object Storage**: Replit Object Storage (GCS) via presigned URLs for media uploads
-- **API Contract**: OpenAPI spec → generated React Query hooks + Zod schemas via Orval
-
-## Features
-
-- **Auth**: Register, Login, Logout, JWT bearer token auth with rate limiting
-- **Profile**: View/edit display name, status text, avatar URL
-- **Friends**: Send/accept/reject/cancel friend requests, remove friends
-- **Block/Unblock**: Block users (removes friendship + pending requests)
-- **Global Search**: Search users by name or username with friendship status
-- **Conversations**: List all chats sorted by latest message, unread count badges
-- **Messages**: Real-time messaging via Socket.io, paginated history
-- **Rich Message Types**: text, image, video, audio, voice (recorded), document, location
-- **File Uploads**: Client requests presigned GCS URL, uploads directly to storage, sends objectPath in message
-- **Voice Messages**: In-browser MediaRecorder API records audio, uploads as voice message
-- **Location Sharing**: Browser Geolocation API, shows name + coordinates, links to Google Maps
-- **Message Reply**: Reply to any message with preview bubble, shown inline in chat
-- **Typing Indicators**: Real-time typing status between users
-- **Read Receipts**: Single/double checkmark (sent/read) on messages
-- **Message Edit/Delete**: Edit own text messages, delete for self or for both
-- **Online Presence**: Real-time online/offline status via Socket.io
-- **Dark Mode**: Indigo/violet dark theme, toggle in Settings
-
-## Key Files
-
-### API Server (`artifacts/api-server/src/`)
-- `index.ts` — HTTP server + Socket.io initialization
-- `app.ts` — Express app, middleware config
-- `lib/auth.ts` — JWT sign/verify/requireAuth middleware
-- `lib/userHelpers.ts` — formatUserProfile, areFriends, getFriendStatus, etc.
-- `lib/objectStorage.ts` — ObjectStorageService (presigned URL generation, download, ACL)
-- `lib/objectAcl.ts` — Object ACL policy management
-- `routes/auth.ts` — register, login, logout, me, update profile
-- `routes/users.ts` — search users, get user by ID
-- `routes/friends.ts` — friend requests (CRUD), friends list, block/unblock
-- `routes/messages.ts` — send, get, read, edit, delete messages (all message types)
-- `routes/conversations.ts` — conversation list + conversation detail
-- `routes/storage.ts` — request-upload-url, serve public-objects, serve private objects
-
-### Frontend (`artifacts/chat-app/src/`)
-- `contexts/AuthContext.tsx` — JWT auth state + `setAuthTokenGetter` wired
-- `contexts/SocketContext.tsx` — Socket.io real-time events (new_message, typing, read, online/offline)
-- `components/AppLayout.tsx` — Sidebar + mobile bottom nav + header
-- `components/UserAvatar.tsx` — Color-coded initials avatar with online indicator
-- `hooks/use-file-upload.ts` — File upload hook: requests presigned URL, uploads via XHR with progress
-- `pages/LoginPage.tsx` / `RegisterPage.tsx` — Auth forms
-- `pages/HomePage.tsx` — Conversation list
-- `pages/ChatPage.tsx` — Full media chat: image/video/audio/voice/document/location/reply UI
-- `pages/SearchPage.tsx` — Global user search
-- `pages/RequestsPage.tsx` — Incoming/outgoing friend requests
-- `pages/ProfilePage.tsx` — View/edit own profile
-- `pages/UserProfilePage.tsx` — View other user's profile, add/remove/block
-- `pages/BlockedPage.tsx` — Blocked users list
-- `pages/SettingsPage.tsx` — Dark mode toggle, navigation links
-
-### Shared Libraries
-- `lib/api-spec/` — OpenAPI spec (source of truth for all endpoints)
-- `lib/api-zod/src/generated/` — Zod schemas for request validation (server-side)
-- `lib/api-client-react/src/generated/` — React Query hooks (client-side)
-- `lib/db/src/schema/` — Drizzle ORM schema (users, friends, friendRequests, messages, blocks)
-
-## Message Schema (DB)
-
-The `messages` table includes:
-- `messageType` — text | image | video | audio | voice | document | location
-- `fileUrl` — objectPath from storage (e.g. `/objects/uploads/uuid`)
-- `fileName`, `fileMimeType`, `fileSize` — file metadata
-- `locationLat`, `locationLng`, `locationName` — for location messages
-- `replyToMessageId` — FK for threaded replies (loaded and returned inline)
-
-## File Upload Flow
-
-1. Client calls `POST /api/storage/uploads/request-url` with `{ name, size, contentType }`
-2. Server returns `{ uploadURL (presigned GCS), objectPath }`
-3. Client PUTs file directly to GCS presigned URL (XHR with progress tracking)
-4. Client sends message with `fileUrl: objectPath`
-5. API server serves files at `/api/storage/objects/*`
-
-## Codegen
+## Run & Operate
 
 ```bash
+# Dev servers (managed by Replit workflows)
+pnpm --filter @workspace/api-server run dev
+pnpm --filter @workspace/chat-app run dev
+
+# DB migration (after schema changes)
+pnpm --filter @workspace/db run push
+
+# Codegen (after changing lib/api-spec/openapi.yaml)
 pnpm --filter @workspace/api-spec run codegen
 ```
 
-After changing the OpenAPI spec, run codegen to regenerate hooks and Zod schemas.
+Required env vars: `DATABASE_URL`, `SESSION_SECRET`, `DEFAULT_OBJECT_STORAGE_BUCKET_ID`, `PRIVATE_OBJECT_DIR`, `PUBLIC_OBJECT_SEARCH_PATHS`
 
-## DB Migrations
+## Stack
 
-```bash
-pnpm --filter @workspace/db run push
-```
+- **Frontend**: React + Vite, Tailwind CSS, shadcn/ui, React Query, Wouter router
+- **Backend**: Express 5, Socket.io, Pino logger
+- **DB**: PostgreSQL via Drizzle ORM
+- **Auth**: JWT stored in localStorage as `chatsphere_token`
+- **Storage**: Replit Object Storage (GCS) via presigned URLs
+- **API Contract**: OpenAPI spec → Orval-generated React Query hooks + Zod schemas
+
+## Where things live
+
+| Area | Path |
+|------|------|
+| Frontend | `artifacts/chat-app/src/` |
+| API server | `artifacts/api-server/src/` |
+| DB schema | `lib/db/src/schema/` |
+| OpenAPI spec | `lib/api-spec/openapi.yaml` |
+| Generated hooks | `lib/api-client-react/src/generated/` |
+| Generated Zod | `lib/api-zod/src/generated/` |
+
+Key files: `routes/groups.ts` (group API), `contexts/SocketContext.tsx` (realtime), `pages/ChatPage.tsx` (DM chat), `pages/GroupChatPage.tsx` (group chat)
+
+## Architecture decisions
+
+- **QueryClient staleTime: 0** — ensures socket `setQueryData` calls always trigger re-renders
+- **Direct socket listener in ChatPage** — ChatPage subscribes directly to socket `new_message` events scoped to its `friendId`, bypassing React Query cache key matching concerns; `refetchInterval: 5000` is a safety net fallback
+- **Group routes bypass Orval codegen** — group API routes are called directly via fetch (not through generated hooks) to avoid running codegen for every new feature
+- **Socket group rooms** — on `authenticate`, server joins user to all their `group:${id}` rooms so group messages are delivered in real-time
+- **staleTime: 0 + refetchOnWindowFocus** — keeps all data fresh without needing manual invalidation everywhere
+
+## Product
+
+- **Auth**: Register, login, logout with rate limiting
+- **DM Chat**: Real-time 1:1 messaging with text, image, video, audio, voice, document, location, reply, edit, delete
+- **Stickers**: Emoji sticker panel (6 categories, 20 stickers each) in both DM and group chat; pure-emoji messages display at 2.5× size
+- **Group Chat**: Create groups with friends, real-time group messaging, member list panel, sender names/avatars shown
+- **Friends**: Send/accept/reject/cancel requests, block/unblock
+- **Presence**: Online/offline status via Socket.io
+- **Read Receipts**: Single/double checkmarks (sent/read)
+- **Typing Indicators**: Real-time typing status
+- **File Uploads**: Presigned GCS URLs, XHR with progress tracking
+- **Dark Mode**: Indigo/violet theme
+
+## User preferences
+
+- App branding: ElhamChat (not ChatSphere)
+- Gradient: indigo → violet (from-primary to-violet-500)
+
+## Gotchas
+
+- Group routes are NOT in the OpenAPI spec — call them directly with `fetch` + Bearer token
+- `lib/db/src/schema/groups.ts` has 3 tables: `groupsTable`, `groupMembersTable`, `groupMessagesTable`
+- Socket auth joins `user:${userId}` AND all `group:${groupId}` rooms
 
 ## Socket.io Events
 
-**Client → Server:**
-- `authenticate(token)` — Called after connect, joins user room
-- `typing({ toUserId, isTyping })` — Broadcast typing status
+**Client → Server:** `authenticate(token)`, `typing({ toUserId, isTyping })`
 
-**Server → Client:**
-- `new_message({ message })` — New chat message received
-- `message_read({ friendId })` — Messages read by friend
-- `message_edited({ message })` — Message was edited
-- `message_deleted({ messageId, forBoth })` — Message deleted
-- `typing({ userId, isTyping })` — Friend is typing
-- `user_online({ userId })` / `user_offline({ userId })` — Presence updates
+**Server → Client (DM):** `new_message`, `message_read`, `message_edited`, `message_deleted`, `typing`, `user_online`, `user_offline`
+
+**Server → Client (Groups):** `new_group_message({ message })` — emitted to `group:${groupId}` room
 
 ## Routing
 
-The shared proxy routes by path prefix:
-- `/` → chat-app Vite dev server
+- `/` → chat-app (Chats + Groups tabs)
+- `/chat/:friendId` → DM chat
+- `/groups/:groupId` → Group chat
 - `/api` → Express API server
-- `/socket.io` → Socket.io (WebSocket upgrade on API server)
+- `/socket.io` → Socket.io WebSocket

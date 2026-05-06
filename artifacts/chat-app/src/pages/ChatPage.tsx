@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import {
   Send, Check, CheckCheck, Edit2, Trash2, X, Loader2,
   Paperclip, Image, Video, Music, FileText, MapPin, Mic,
-  MicOff, Reply, Download, Play, Pause,
+  MicOff, Reply, Download, Play, Pause, Smile,
 } from "lucide-react";
 import { format, isToday, isYesterday } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
@@ -64,6 +64,73 @@ function getFileUrl(path: string | null | undefined): string {
   if (path.startsWith("http")) return path;
   if (path.startsWith("/objects/")) return `/api/storage${path}`;
   return path;
+}
+
+function isPureEmoji(str: string): boolean {
+  const emojiRegex = /^(\p{Emoji_Presentation}|\p{Extended_Pictographic}|\s)+$/u;
+  return emojiRegex.test(str.trim()) && str.trim().length <= 8;
+}
+
+// ---------- sticker panel ----------
+
+const STICKER_CATEGORIES = [
+  {
+    label: "😊",
+    stickers: ["😀","😂","🥹","😍","🥰","😎","🤩","😜","🤔","😴","😤","🥺","😭","😱","🤯","🫠","😏","🥳","🫶","😇"],
+  },
+  {
+    label: "🎉",
+    stickers: ["🎉","🎊","🎈","✨","🔥","💥","🌟","⭐","🏆","🎯","🎀","🎁","🪄","🎆","🥂","🍾","👑","🎸","🎤","🎭"],
+  },
+  {
+    label: "❤️",
+    stickers: ["❤️","🧡","💛","💚","💙","💜","🖤","🤍","💕","💞","💓","💗","💖","💝","💘","💟","🫀","💌","🌹","😘"],
+  },
+  {
+    label: "🐱",
+    stickers: ["🐱","🐶","🐼","🐨","🦊","🐸","🦁","🐯","🐧","🦋","🐙","🦈","🐬","🦄","🦖","🦜","🐝","🦋","🐺","🦔"],
+  },
+  {
+    label: "🍕",
+    stickers: ["🍕","🍔","🌮","🍣","🍜","🍦","🎂","🍩","🍪","🧁","🍫","🍓","🍔","☕","🧃","🥤","🍹","🌭","🥗","🍿"],
+  },
+  {
+    label: "👍",
+    stickers: ["👍","👎","👋","🤝","🙌","🤙","✌️","🤞","👏","🫶","💪","🙏","🤜","💯","✅","❌","🔑","💡","🚀","🌈"],
+  },
+];
+
+function StickerPanel({ onSelect, onClose }: { onSelect: (emoji: string) => void; onClose: () => void }) {
+  const [activeCategory, setActiveCategory] = useState(0);
+
+  return (
+    <div className="absolute bottom-full mb-2 left-0 bg-popover border border-border rounded-2xl shadow-2xl z-20 w-72 animate-in slide-in-from-bottom-2 duration-150 overflow-hidden">
+      {/* Category tabs */}
+      <div className="flex border-b border-border bg-muted/40">
+        {STICKER_CATEGORIES.map((cat, i) => (
+          <button
+            key={i}
+            onClick={() => setActiveCategory(i)}
+            className={`flex-1 py-2.5 text-base transition-colors hover:bg-accent ${activeCategory === i ? "bg-accent border-b-2 border-primary" : ""}`}
+          >
+            {cat.label}
+          </button>
+        ))}
+      </div>
+      {/* Stickers grid */}
+      <div className="grid grid-cols-5 gap-0.5 p-2 max-h-48 overflow-y-auto">
+        {STICKER_CATEGORIES[activeCategory].stickers.map((emoji, i) => (
+          <button
+            key={i}
+            onClick={() => { onSelect(emoji); onClose(); }}
+            className="flex items-center justify-center h-10 w-full rounded-xl text-2xl hover:bg-accent transition-all active:scale-90"
+          >
+            {emoji}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 // ---------- media renderers ----------
@@ -191,6 +258,9 @@ function MessageContent({ msg, isMine }: { msg: Message; isMine: boolean }) {
     case "document": return <DocumentMessage msg={msg} isMine={isMine} />;
     case "location": return <LocationMessage msg={msg} isMine={isMine} />;
     default:
+      if (isPureEmoji(msg.content)) {
+        return <p className="text-4xl leading-tight">{msg.content}</p>;
+      }
       return <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">{msg.content}</p>;
   }
 }
@@ -400,6 +470,7 @@ export default function ChatPage() {
   const [hoveredMessageId, setHoveredMessageId] = useState<number | null>(null);
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const [showAttachMenu, setShowAttachMenu] = useState(false);
+  const [showStickerPanel, setShowStickerPanel] = useState(false);
   const [showLocationPicker, setShowLocationPicker] = useState(false);
 
   const { isRecording, duration, start: startRecording, stop: stopRecording, cancel: cancelRecording } = useVoiceRecorder();
@@ -411,7 +482,7 @@ export default function ChatPage() {
   const { data: messages, isLoading } = useGetMessages(
     friendId,
     undefined,
-    { query: { enabled: !!friendId, queryKey: getGetMessagesQueryKey(friendId) } },
+    { query: { enabled: !!friendId, queryKey: getGetMessagesQueryKey(friendId), refetchInterval: 5000 } },
   );
 
   const sendMessage = useSendMessage();
@@ -455,6 +526,50 @@ export default function ChatPage() {
     setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }), 50);
   }, [friendId, queryClient]);
 
+  // Direct socket listener scoped to this chat — the primary real-time mechanism
+  useEffect(() => {
+    if (!socket || !friendId || !user) return;
+
+    const handleNewMessage = ({ message }: { message: Message }) => {
+      const thisFriendId = message.senderId === user.id ? message.receiverId : message.senderId;
+      if (thisFriendId !== friendId) return;
+      addMessageToCache(message);
+    };
+
+    const handleMessageEdited = ({ message }: { message: Message }) => {
+      const thisFriendId = message.senderId === user.id ? message.receiverId : message.senderId;
+      if (thisFriendId !== friendId) return;
+      queryClient.setQueryData(getGetMessagesQueryKey(friendId), (old: Message[] | undefined) =>
+        old?.map((m) => (m.id === message.id ? message : m)),
+      );
+    };
+
+    const handleMessageDeleted = ({ messageId }: { messageId: number }) => {
+      queryClient.setQueryData(getGetMessagesQueryKey(friendId), (old: Message[] | undefined) =>
+        old?.filter((m) => m.id !== messageId),
+      );
+    };
+
+    const handleMessageRead = ({ friendId: fromFriendId }: { friendId: number }) => {
+      if (fromFriendId !== friendId) return;
+      queryClient.setQueryData(getGetMessagesQueryKey(friendId), (old: Message[] | undefined) =>
+        old?.map((m) => ({ ...m, isRead: true })),
+      );
+    };
+
+    socket.on("new_message", handleNewMessage);
+    socket.on("message_edited", handleMessageEdited);
+    socket.on("message_deleted", handleMessageDeleted);
+    socket.on("message_read", handleMessageRead);
+
+    return () => {
+      socket.off("new_message", handleNewMessage);
+      socket.off("message_edited", handleMessageEdited);
+      socket.off("message_deleted", handleMessageDeleted);
+      socket.off("message_read", handleMessageRead);
+    };
+  }, [socket, friendId, user, addMessageToCache, queryClient]);
+
   const handleSend = () => {
     const content = input.trim();
     if (!content) return;
@@ -463,6 +578,19 @@ export default function ChatPage() {
 
     sendMessage.mutate(
       { friendId, data: { content, messageType: "text", replyToMessageId: replyingTo?.id ?? null } },
+      {
+        onSuccess: addMessageToCache,
+        onError: (err: any) => {
+          toast({ title: "Send failed", description: err?.data?.error ?? "Error", variant: "destructive" });
+        },
+      },
+    );
+    setReplyingTo(null);
+  };
+
+  const handleSendSticker = (emoji: string) => {
+    sendMessage.mutate(
+      { friendId, data: { content: emoji, messageType: "text", replyToMessageId: replyingTo?.id ?? null } },
       {
         onSuccess: addMessageToCache,
         onError: (err: any) => {
@@ -620,7 +748,7 @@ export default function ChatPage() {
         ) : undefined
       }
     >
-      <div className="flex flex-col h-full overflow-hidden">
+      <div className="flex flex-col h-full overflow-hidden" onClick={() => { setShowAttachMenu(false); setShowStickerPanel(false); }}>
         {/* Messages area */}
         <div className="flex-1 overflow-y-auto px-3 sm:px-4 py-4 space-y-0.5">
           {isLoading && (
@@ -662,7 +790,9 @@ export default function ChatPage() {
 
                       <div className="flex flex-col">
                         <div className={`relative px-3 py-2 rounded-2xl ${
-                          isMine
+                          isPureEmoji(msg.content) && msg.messageType === "text"
+                            ? "bg-transparent shadow-none border-none px-1 py-0.5"
+                            : isMine
                             ? "bg-gradient-to-br from-primary to-violet-500 text-primary-foreground rounded-br-sm shadow-md shadow-primary/20"
                             : "bg-card text-foreground border border-border rounded-bl-sm shadow-sm"
                         }`}>
@@ -804,12 +934,12 @@ export default function ChatPage() {
           ) : (
             <div className="flex gap-2 items-end">
               {/* Attach menu */}
-              <div className="relative">
+              <div className="relative" onClick={(e) => e.stopPropagation()}>
                 <Button
                   variant="ghost"
                   size="icon"
                   className="h-10 w-10 text-muted-foreground hover:text-foreground hover:bg-accent flex-shrink-0 rounded-xl transition-all active:scale-95"
-                  onClick={() => setShowAttachMenu((v) => !v)}
+                  onClick={() => { setShowAttachMenu((v) => !v); setShowStickerPanel(false); }}
                   disabled={busy || isRecording}
                   title="Attach file"
                 >
@@ -820,6 +950,26 @@ export default function ChatPage() {
                     onFile={(f, t) => { handleFileUpload(f, t); }}
                     onLocation={() => setShowLocationPicker(true)}
                     onClose={() => setShowAttachMenu(false)}
+                  />
+                )}
+              </div>
+
+              {/* Sticker button */}
+              <div className="relative" onClick={(e) => e.stopPropagation()}>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={`h-10 w-10 flex-shrink-0 rounded-xl transition-all active:scale-95 ${showStickerPanel ? "text-primary bg-accent" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}
+                  onClick={() => { setShowStickerPanel((v) => !v); setShowAttachMenu(false); }}
+                  disabled={busy || isRecording}
+                  title="Stickers"
+                >
+                  <Smile className="w-4 h-4" />
+                </Button>
+                {showStickerPanel && (
+                  <StickerPanel
+                    onSelect={handleSendSticker}
+                    onClose={() => setShowStickerPanel(false)}
                   />
                 )}
               </div>

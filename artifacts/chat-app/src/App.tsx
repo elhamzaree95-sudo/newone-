@@ -9,6 +9,7 @@ import LoginPage from "@/pages/LoginPage";
 import RegisterPage from "@/pages/RegisterPage";
 import HomePage from "@/pages/HomePage";
 import ChatPage from "@/pages/ChatPage";
+import GroupChatPage from "@/pages/GroupChatPage";
 import SearchPage from "@/pages/SearchPage";
 import RequestsPage from "@/pages/RequestsPage";
 import ProfilePage from "@/pages/ProfilePage";
@@ -19,8 +20,9 @@ import SettingsPage from "@/pages/SettingsPage";
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 30_000,
+      staleTime: 0,
       retry: 1,
+      refetchOnWindowFocus: true,
     },
   },
 });
@@ -54,6 +56,7 @@ function Router() {
       <Route path="/register" component={() => <PublicRoute component={RegisterPage} />} />
       <Route path="/" component={() => <ProtectedRoute component={HomePage} />} />
       <Route path="/chat/:friendId" component={() => <ProtectedRoute component={ChatPage} />} />
+      <Route path="/groups/:groupId" component={() => <ProtectedRoute component={GroupChatPage} />} />
       <Route path="/search" component={() => <ProtectedRoute component={SearchPage} />} />
       <Route path="/requests" component={() => <ProtectedRoute component={RequestsPage} />} />
       <Route path="/profile" component={() => <ProtectedRoute component={ProfilePage} />} />

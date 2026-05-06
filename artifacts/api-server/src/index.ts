@@ -3,7 +3,7 @@ import { Server as SocketIOServer } from "socket.io";
 import app from "./app";
 import { logger } from "./lib/logger";
 import { verifyToken } from "./lib/auth";
-import { db, usersTable } from "@workspace/db";
+import { db, usersTable, groupMembersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
 const rawPort = process.env["PORT"];
@@ -44,6 +44,16 @@ io.on("connection", (socket) => {
 
       // Join user room
       socket.join(`user:${authenticatedUserId}`);
+
+      // Join all group rooms the user belongs to
+      const memberships = await db
+        .select({ groupId: groupMembersTable.groupId })
+        .from(groupMembersTable)
+        .where(eq(groupMembersTable.userId, authenticatedUserId));
+
+      for (const { groupId } of memberships) {
+        socket.join(`group:${groupId}`);
+      }
 
       // Track socket
       if (!userSockets.has(authenticatedUserId)) {

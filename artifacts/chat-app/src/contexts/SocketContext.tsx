@@ -40,10 +40,11 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       setIsConnected(false);
     });
 
+    // DM messages — also update conversation list
     newSocket.on("new_message", ({ message }: { message: Message }) => {
       const friendId = message.senderId === user.id ? message.receiverId : message.senderId;
 
-      // Always update messages cache — initialize it if not present
+      // Update messages cache (ChatPage also has a direct listener for dedup)
       queryClient.setQueryData(getGetMessagesQueryKey(friendId), (oldData: Message[] | undefined) => {
         if (!oldData) return [message];
         if (oldData.find(m => m.id === message.id)) return oldData;
@@ -95,7 +96,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
     newSocket.on("message_deleted", ({ messageId, forBoth }: { messageId: number; forBoth: boolean }) => {
       if (!forBoth) return;
-      queryClient.setQueriesData({ queryKey: ["getMessages"] }, (oldData: Message[] | undefined) => {
+      queryClient.setQueriesData({ queryKey: ["/api/messages"] }, (oldData: Message[] | undefined) => {
         if (!oldData) return oldData;
         return oldData.filter(m => m.id !== messageId);
       });
@@ -129,7 +130,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     return () => {
       newSocket.disconnect();
     };
-  }, [token, user, queryClient]);
+  }, [token, user?.id, queryClient]);
 
   return (
     <SocketContext.Provider value={{ socket, isConnected, typingUsers }}>
