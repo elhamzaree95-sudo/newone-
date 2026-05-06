@@ -25,7 +25,10 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
     const newSocket = io({
       path: "/socket.io",
-      auth: { token }
+      auth: { token },
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
     });
 
     newSocket.on("connect", () => {
@@ -39,25 +42,30 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
     newSocket.on("new_message", ({ message }: { message: Message }) => {
       const friendId = message.senderId === user.id ? message.receiverId : message.senderId;
-      
-      // Update messages cache if it exists
+
+      // Always update messages cache — initialize it if not present
       queryClient.setQueryData(getGetMessagesQueryKey(friendId), (oldData: Message[] | undefined) => {
-        if (!oldData) return oldData;
-        if (oldData.find(m => m.id === message.id)) return oldData; // deduplicate
+        if (!oldData) return [message];
+        if (oldData.find(m => m.id === message.id)) return oldData;
         return [...oldData, message];
       });
 
-      // Update conversation list cache if it exists
+      // Update conversation list cache
       queryClient.setQueryData(getListConversationsQueryKey(), (oldData: ConversationSummary[] | undefined) => {
-        if (!oldData) return oldData;
-        return oldData.map(conv => {
+        if (!oldData) {
+          queryClient.invalidateQueries({ queryKey: getListConversationsQueryKey() });
+          return oldData;
+        }
+        const updated = oldData.map(conv => {
           if (conv.friendId === friendId) {
             return {
               ...conv,
-              lastMessage: message.content,
+              lastMessage: message.content || `[${message.messageType}]`,
               lastMessageAt: message.createdAt,
               lastMessageSenderId: message.senderId,
-              unreadCount: message.senderId !== user.id && !message.isRead ? (conv.unreadCount || 0) + 1 : conv.unreadCount
+              unreadCount: message.senderId !== user.id && !message.isRead
+                ? (conv.unreadCount || 0) + 1
+                : conv.unreadCount,
             };
           }
           return conv;
@@ -66,6 +74,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
           const dateB = b.lastMessageAt ? new Date(b.lastMessageAt).getTime() : 0;
           return dateB - dateA;
         });
+        return updated;
       });
     });
 
@@ -76,7 +85,23 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       });
     });
 
-    newSocket.on("typing", ({ userId, isTyping }: { userId: number, isTyping: boolean }) => {
+    newSocket.on("message_edited", ({ message }: { message: Message }) => {
+      const friendId = message.senderId === user.id ? message.receiverId : message.senderId;
+      queryClient.setQueryData(getGetMessagesQueryKey(friendId), (oldData: Message[] | undefined) => {
+        if (!oldData) return oldData;
+        return oldData.map(m => m.id === message.id ? message : m);
+      });
+    });
+
+    newSocket.on("message_deleted", ({ messageId, forBoth }: { messageId: number; forBoth: boolean }) => {
+      if (!forBoth) return;
+      queryClient.setQueriesData({ queryKey: ["getMessages"] }, (oldData: Message[] | undefined) => {
+        if (!oldData) return oldData;
+        return oldData.filter(m => m.id !== messageId);
+      });
+    });
+
+    newSocket.on("typing", ({ userId, isTyping }: { userId: number; isTyping: boolean }) => {
       setTypingUsers(prev => {
         const next = new Set(prev);
         if (isTyping) next.add(userId);
@@ -86,17 +111,16 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     });
 
     newSocket.on("user_online", ({ userId }: { userId: number }) => {
-      // update friends list cache
       queryClient.setQueryData(getListFriendsQueryKey(), (old: any) => {
         if (!old) return old;
-        return old.map((f: any) => f.user.id === userId ? { ...f, user: { ...f.user, isOnline: true } } : f);
+        return old.map((f: any) => f.user?.id === userId ? { ...f, user: { ...f.user, isOnline: true } } : f);
       });
     });
 
     newSocket.on("user_offline", ({ userId }: { userId: number }) => {
       queryClient.setQueryData(getListFriendsQueryKey(), (old: any) => {
         if (!old) return old;
-        return old.map((f: any) => f.user.id === userId ? { ...f, user: { ...f.user, isOnline: false } } : f);
+        return old.map((f: any) => f.user?.id === userId ? { ...f, user: { ...f.user, isOnline: false } } : f);
       });
     });
 

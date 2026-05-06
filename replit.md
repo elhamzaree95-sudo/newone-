@@ -1,4 +1,4 @@
-# ChatSphere
+# ElhamChat
 
 A fully-featured, secure, real-time social chat application inspired by WhatsApp/Telegram.
 

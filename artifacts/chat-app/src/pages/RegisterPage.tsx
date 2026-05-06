@@ -7,7 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { MessageSquare, Loader2 } from "lucide-react";
+import { Loader2, Zap } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 const registerSchema = z.object({
@@ -45,19 +45,23 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
-      <div className="w-full max-w-sm">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4 relative overflow-hidden">
+      {/* Decorative background blobs */}
+      <div className="absolute top-0 right-1/4 w-72 h-72 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute bottom-0 left-1/4 w-96 h-96 bg-violet-500/8 rounded-full blur-3xl pointer-events-none" />
+
+      <div className="w-full max-w-sm relative z-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
         {/* Logo */}
         <div className="flex flex-col items-center mb-8">
-          <div className="w-14 h-14 rounded-2xl bg-primary flex items-center justify-center mb-4 shadow-lg shadow-primary/30">
-            <MessageSquare className="w-7 h-7 text-primary-foreground" />
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary to-violet-500 flex items-center justify-center mb-4 shadow-xl shadow-primary/30 ring-1 ring-primary/20">
+            <Zap className="w-8 h-8 text-white" fill="white" />
           </div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">ChatSphere</h1>
-          <p className="text-muted-foreground text-sm mt-1">Join the conversation</p>
+          <h1 className="text-3xl font-bold text-foreground tracking-tight">ElhamChat</h1>
+          <p className="text-muted-foreground text-sm mt-1.5">Join the conversation</p>
         </div>
 
         {/* Card */}
-        <div className="bg-card border border-border rounded-xl p-6 shadow-md">
+        <div className="bg-card/80 backdrop-blur border border-border rounded-2xl p-6 shadow-xl">
           <h2 className="text-lg font-semibold text-foreground mb-5">Create account</h2>
 
           <Form {...form}>
@@ -69,7 +73,7 @@ export default function RegisterPage() {
                   <FormItem>
                     <FormLabel className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Display name</FormLabel>
                     <FormControl>
-                      <Input {...field} placeholder="Your full name" data-testid="input-displayname" className="bg-background border-border" />
+                      <Input {...field} placeholder="Your full name" data-testid="input-displayname" className="bg-background/60 border-border focus:border-primary transition-colors" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -84,7 +88,7 @@ export default function RegisterPage() {
                     <FormControl>
                       <div className="relative">
                         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">@</span>
-                        <Input {...field} placeholder="username" data-testid="input-username" className="bg-background border-border pl-7" />
+                        <Input {...field} placeholder="username" data-testid="input-username" className="bg-background/60 border-border focus:border-primary transition-colors pl-7" />
                       </div>
                     </FormControl>
                     <FormMessage />
@@ -98,7 +102,7 @@ export default function RegisterPage() {
                   <FormItem>
                     <FormLabel className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Email</FormLabel>
                     <FormControl>
-                      <Input {...field} type="email" placeholder="you@example.com" data-testid="input-email" className="bg-background border-border" />
+                      <Input {...field} type="email" placeholder="you@example.com" data-testid="input-email" className="bg-background/60 border-border focus:border-primary transition-colors" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -111,7 +115,7 @@ export default function RegisterPage() {
                   <FormItem>
                     <FormLabel className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Password</FormLabel>
                     <FormControl>
-                      <Input {...field} type="password" placeholder="Min 8 characters" data-testid="input-password" className="bg-background border-border" />
+                      <Input {...field} type="password" placeholder="Min 8 characters" data-testid="input-password" className="bg-background/60 border-border focus:border-primary transition-colors" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -119,7 +123,7 @@ export default function RegisterPage() {
               />
               <Button
                 type="submit"
-                className="w-full mt-1"
+                className="w-full mt-1 bg-gradient-to-r from-primary to-violet-500 hover:opacity-90 transition-opacity shadow-lg shadow-primary/20"
                 data-testid="button-register"
                 disabled={registerMutation.isPending}
               >

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { AppLayout } from "@/components/AppLayout";
-import { Moon, Sun, ShieldBan, Users, Bell, Info } from "lucide-react";
+import { Moon, Sun, ShieldBan, Users, Zap } from "lucide-react";
 import { Link } from "wouter";
 
 export default function SettingsPage() {
@@ -24,13 +24,13 @@ export default function SettingsPage() {
         <div className="max-w-lg mx-auto px-4 py-6 space-y-4">
 
           {/* Appearance */}
-          <div className="bg-card border border-border rounded-xl overflow-hidden">
+          <div className="bg-card border border-border rounded-2xl overflow-hidden">
             <div className="px-4 py-3 border-b border-border">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Appearance</h3>
             </div>
             <div
               data-testid="toggle-dark-mode"
-              className="flex items-center justify-between px-4 py-4 hover:bg-accent transition-colors cursor-pointer"
+              className="flex items-center justify-between px-4 py-4 hover:bg-accent transition-colors cursor-pointer active:bg-accent/80"
               onClick={() => setIsDark(!isDark)}
             >
               <div className="flex items-center gap-3">
@@ -44,19 +44,19 @@ export default function SettingsPage() {
                   <p className="text-xs text-muted-foreground">{isDark ? "Currently dark" : "Currently light"}</p>
                 </div>
               </div>
-              <div className={`w-10 h-6 rounded-full transition-colors ${isDark ? "bg-primary" : "bg-muted"} relative flex-shrink-0`}>
-                <div className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${isDark ? "translate-x-4" : "translate-x-0"}`} />
+              <div className={`w-11 h-6 rounded-full transition-all duration-200 ${isDark ? "bg-primary" : "bg-muted"} relative flex-shrink-0 shadow-inner`}>
+                <div className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow-sm transition-transform duration-200 ${isDark ? "translate-x-5" : "translate-x-0"}`} />
               </div>
             </div>
           </div>
 
           {/* Privacy */}
-          <div className="bg-card border border-border rounded-xl overflow-hidden">
+          <div className="bg-card border border-border rounded-2xl overflow-hidden">
             <div className="px-4 py-3 border-b border-border">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Privacy</h3>
             </div>
             <Link href="/blocked">
-              <div data-testid="link-blocked-settings" className="flex items-center gap-3 px-4 py-4 hover:bg-accent transition-colors cursor-pointer">
+              <div data-testid="link-blocked-settings" className="flex items-center gap-3 px-4 py-4 hover:bg-accent transition-colors cursor-pointer active:bg-accent/80">
                 <ShieldBan className="w-5 h-5 text-muted-foreground" />
                 <div className="flex-1">
                   <p className="text-sm font-medium text-foreground">Blocked users</p>
@@ -68,7 +68,7 @@ export default function SettingsPage() {
               </div>
             </Link>
             <Link href="/requests">
-              <div className="flex items-center gap-3 px-4 py-4 hover:bg-accent transition-colors cursor-pointer border-t border-border">
+              <div className="flex items-center gap-3 px-4 py-4 hover:bg-accent transition-colors cursor-pointer border-t border-border active:bg-accent/80">
                 <Users className="w-5 h-5 text-muted-foreground" />
                 <div className="flex-1">
                   <p className="text-sm font-medium text-foreground">Friend requests</p>
@@ -82,14 +82,16 @@ export default function SettingsPage() {
           </div>
 
           {/* About */}
-          <div className="bg-card border border-border rounded-xl overflow-hidden">
+          <div className="bg-card border border-border rounded-2xl overflow-hidden">
             <div className="px-4 py-3 border-b border-border">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">About</h3>
             </div>
             <div className="flex items-center gap-3 px-4 py-4">
-              <Info className="w-5 h-5 text-muted-foreground" />
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-primary to-violet-500 flex items-center justify-center flex-shrink-0">
+                <Zap className="w-4 h-4 text-white" fill="white" />
+              </div>
               <div>
-                <p className="text-sm font-medium text-foreground">ChatSphere</p>
+                <p className="text-sm font-medium text-foreground">ElhamChat</p>
                 <p className="text-xs text-muted-foreground">Secure, private messaging for real connections</p>
               </div>
             </div>

@@ -31,11 +31,11 @@ import { useFileUpload } from "@/hooks/use-file-upload";
 
 function TypingIndicator() {
   return (
-    <div className="flex items-end gap-2 mb-2">
-      <div className="flex items-center gap-1 bg-card border border-border rounded-2xl rounded-bl-sm px-3 py-2.5">
-        <span className="w-1.5 h-1.5 bg-muted-foreground rounded-full animate-bounce [animation-delay:-0.3s]" />
-        <span className="w-1.5 h-1.5 bg-muted-foreground rounded-full animate-bounce [animation-delay:-0.15s]" />
-        <span className="w-1.5 h-1.5 bg-muted-foreground rounded-full animate-bounce" />
+    <div className="flex items-end gap-2 mb-2 msg-in-left">
+      <div className="flex items-center gap-1 bg-card border border-border rounded-2xl rounded-bl-sm px-4 py-3">
+        <span className="w-2 h-2 bg-muted-foreground rounded-full typing-dot" />
+        <span className="w-2 h-2 bg-muted-foreground rounded-full typing-dot" />
+        <span className="w-2 h-2 bg-muted-foreground rounded-full typing-dot" />
       </div>
     </div>
   );
@@ -77,7 +77,7 @@ function ImageMessage({ msg, isMine }: { msg: Message; isMine: boolean }) {
       <img
         src={getFileUrl(msg.fileUrl)}
         alt={msg.fileName ?? "image"}
-        className="rounded-xl max-w-full max-h-64 object-cover cursor-pointer"
+        className="rounded-xl max-w-full max-h-64 object-cover cursor-pointer hover:opacity-95 transition-opacity shadow-md"
         onClick={() => window.open(getFileUrl(msg.fileUrl), "_blank")}
       />
     </div>
@@ -93,7 +93,7 @@ function VideoMessage({ msg, isMine }: { msg: Message; isMine: boolean }) {
       <video
         src={getFileUrl(msg.fileUrl)}
         controls
-        className="rounded-xl max-w-full max-h-64"
+        className="rounded-xl max-w-full max-h-64 shadow-md"
       />
     </div>
   );
@@ -114,8 +114,13 @@ function AudioMessage({ msg, isMine }: { msg: Message; isMine: boolean }) {
   };
 
   return (
-    <div className={`flex items-center gap-2 min-w-[180px] ${isMine ? "text-primary-foreground" : "text-foreground"}`}>
-      <button onClick={toggle} className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${isMine ? "bg-primary-foreground/20 hover:bg-primary-foreground/30" : "bg-muted hover:bg-muted/80"}`}>
+    <div className={`flex items-center gap-2.5 min-w-[180px] ${isMine ? "text-primary-foreground" : "text-foreground"}`}>
+      <button
+        onClick={toggle}
+        className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 transition-all active:scale-95 ${
+          isMine ? "bg-primary-foreground/20 hover:bg-primary-foreground/30" : "bg-muted hover:bg-muted/80"
+        }`}
+      >
         {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
       </button>
       <div className="flex-1 min-w-0">
@@ -142,9 +147,9 @@ function DocumentMessage({ msg, isMine }: { msg: Message; isMine: boolean }) {
       href={getFileUrl(msg.fileUrl)}
       target="_blank"
       rel="noopener noreferrer"
-      className={`flex items-center gap-2 min-w-[160px] hover:opacity-80 transition-opacity`}
+      className="flex items-center gap-2 min-w-[160px] hover:opacity-80 transition-opacity"
     >
-      <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${isMine ? "bg-primary-foreground/20" : "bg-muted"}`}>
+      <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${isMine ? "bg-primary-foreground/20" : "bg-muted"}`}>
         <FileText className="w-4 h-4" />
       </div>
       <div className="flex-1 min-w-0">
@@ -163,15 +168,14 @@ function LocationMessage({ msg, isMine }: { msg: Message; isMine: boolean }) {
   const lng = msg.locationLng;
   if (lat == null || lng == null) return null;
   const mapsUrl = `https://www.google.com/maps?q=${lat},${lng}`;
-  const staticMapUrl = `https://maps.googleapis.com/maps/api/staticmap?center=${lat},${lng}&zoom=14&size=280x140&markers=${lat},${lng}`;
 
   return (
     <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="block rounded-xl overflow-hidden hover:opacity-90 transition-opacity max-w-xs">
-      <div className={`flex items-center gap-2 px-3 py-2 ${isMine ? "bg-primary-foreground/10" : "bg-muted"}`}>
-        <MapPin className="w-4 h-4 text-red-500 flex-shrink-0" />
+      <div className={`flex items-center gap-2 px-3 py-2.5 ${isMine ? "bg-primary-foreground/10" : "bg-muted"}`}>
+        <MapPin className="w-4 h-4 text-red-400 flex-shrink-0" />
         <span className={`text-sm font-medium ${isMine ? "text-primary-foreground" : "text-foreground"}`}>{msg.locationName ?? "Location"}</span>
       </div>
-      <div className={`text-xs px-3 py-1 ${isMine ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
+      <div className={`text-xs px-3 py-1.5 font-mono ${isMine ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
         {Number(lat).toFixed(5)}, {Number(lng).toFixed(5)}
       </div>
     </a>
@@ -206,7 +210,7 @@ function ReplyPreview({ msg, isMine }: { msg: Message; isMine: boolean }) {
     : reply.content;
 
   return (
-    <div className={`mb-1.5 px-2 py-1 rounded-lg border-l-2 ${isMine ? "border-primary-foreground/50 bg-primary-foreground/10" : "border-primary bg-muted"}`}>
+    <div className={`mb-2 px-2.5 py-1.5 rounded-lg border-l-2 ${isMine ? "border-primary-foreground/50 bg-primary-foreground/10" : "border-primary bg-muted/60"}`}>
       <p className={`text-[10px] font-semibold mb-0.5 ${isMine ? "text-primary-foreground/70" : "text-primary"}`}>
         {reply.senderId === msg.senderId ? "You" : "Them"}
       </p>
@@ -295,22 +299,22 @@ function AttachMenu({ onFile, onLocation, onClose }: AttachMenuProps) {
   };
 
   return (
-    <div className="absolute bottom-full mb-2 left-0 bg-popover border border-border rounded-xl shadow-lg p-2 flex flex-col gap-1 z-10 min-w-[160px]">
-      <button onClick={() => makeInputRef("image/*", "image")} className="flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-accent text-sm text-left">
-        <Image className="w-4 h-4 text-blue-500" /> Photo
+    <div className="absolute bottom-full mb-2 left-0 bg-popover border border-border rounded-2xl shadow-xl p-2 flex flex-col gap-0.5 z-10 min-w-[160px] animate-in slide-in-from-bottom-2 duration-150">
+      <button onClick={() => makeInputRef("image/*", "image")} className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-accent text-sm text-left transition-colors active:bg-accent/80">
+        <Image className="w-4 h-4 text-blue-400" /> Photo
       </button>
-      <button onClick={() => makeInputRef("video/*", "video")} className="flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-accent text-sm text-left">
-        <Video className="w-4 h-4 text-purple-500" /> Video
+      <button onClick={() => makeInputRef("video/*", "video")} className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-accent text-sm text-left transition-colors active:bg-accent/80">
+        <Video className="w-4 h-4 text-purple-400" /> Video
       </button>
-      <button onClick={() => makeInputRef("audio/*", "audio")} className="flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-accent text-sm text-left">
-        <Music className="w-4 h-4 text-green-500" /> Audio
+      <button onClick={() => makeInputRef("audio/*", "audio")} className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-accent text-sm text-left transition-colors active:bg-accent/80">
+        <Music className="w-4 h-4 text-green-400" /> Audio
       </button>
-      <button onClick={() => makeInputRef("*/*", "document")} className="flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-accent text-sm text-left">
-        <FileText className="w-4 h-4 text-orange-500" /> Document
+      <button onClick={() => makeInputRef("*/*", "document")} className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-accent text-sm text-left transition-colors active:bg-accent/80">
+        <FileText className="w-4 h-4 text-orange-400" /> Document
       </button>
-      <div className="h-px bg-border mx-1" />
-      <button onClick={() => { onLocation(); onClose(); }} className="flex items-center gap-2.5 px-3 py-2 rounded-lg hover:bg-accent text-sm text-left">
-        <MapPin className="w-4 h-4 text-red-500" /> Location
+      <div className="h-px bg-border mx-1 my-0.5" />
+      <button onClick={() => { onLocation(); onClose(); }} className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-accent text-sm text-left transition-colors active:bg-accent/80">
+        <MapPin className="w-4 h-4 text-red-400" /> Location
       </button>
     </div>
   );
@@ -340,10 +344,10 @@ function LocationPicker({ onConfirm, onCancel }: { onConfirm: (lat: number, lng:
   }, []);
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-4">
-      <div className="bg-card border border-border rounded-2xl p-5 w-full max-w-sm">
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-4 animate-in fade-in duration-150">
+      <div className="bg-card border border-border rounded-2xl p-5 w-full max-w-sm animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200">
         <div className="flex items-center gap-2 mb-4">
-          <MapPin className="w-5 h-5 text-red-500" />
+          <MapPin className="w-5 h-5 text-red-400" />
           <h3 className="font-semibold text-sm">Share Location</h3>
         </div>
         {loading ? (
@@ -448,7 +452,7 @@ export default function ChatPage() {
       return [...old, msg];
     });
     queryClient.invalidateQueries({ queryKey: getListConversationsQueryKey() });
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }), 50);
   }, [friendId, queryClient]);
 
   const handleSend = () => {
@@ -550,7 +554,7 @@ export default function ChatPage() {
       { messageId: editingMessage.id, data: { content: editContent.trim() } },
       {
         onSuccess: (updated) => {
-          queryClient.setQueryData(getGetMessagesQueryKey(friendId, {}), (old: Message[] | undefined) =>
+          queryClient.setQueryData(getGetMessagesQueryKey(friendId), (old: Message[] | undefined) =>
             old?.map((m) => (m.id === updated.id ? updated : m)),
           );
           setEditingMessage(null);
@@ -566,7 +570,9 @@ export default function ChatPage() {
       { messageId, params: { forBoth } },
       {
         onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getGetMessagesQueryKey(friendId, {}) });
+          queryClient.setQueryData(getGetMessagesQueryKey(friendId), (old: Message[] | undefined) =>
+            old?.filter(m => m.id !== messageId),
+          );
         },
         onError: (err: any) => toast({ title: "Delete failed", description: err?.data?.error, variant: "destructive" }),
       },
@@ -599,11 +605,15 @@ export default function ChatPage() {
       backHref="/"
       headerRight={
         friend ? (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <UserAvatar displayName={friend.displayName} avatarUrl={friend.avatarUrl} isOnline={friend.isOnline} size="sm" />
             <div className="hidden sm:block">
-              <p className="text-xs text-muted-foreground">
-                {friend.isOnline ? "Online" : (friend as any).lastSeen ? `Last seen ${format(new Date((friend as any).lastSeen), "HH:mm")}` : "Offline"}
+              <p className="text-[11px] text-muted-foreground leading-tight">
+                {friend.isOnline
+                  ? <span className="text-emerald-400 font-medium">Online</span>
+                  : (friend as any).lastSeen
+                    ? `Last seen ${format(new Date((friend as any).lastSeen), "HH:mm")}`
+                    : "Offline"}
               </p>
             </div>
           </div>
@@ -621,7 +631,7 @@ export default function ChatPage() {
 
           {!isLoading && messages?.length === 0 && (
             <div className="flex flex-col items-center justify-center h-full text-center">
-              <p className="text-sm text-muted-foreground">No messages yet. Say hello!</p>
+              <p className="text-sm text-muted-foreground">No messages yet. Say hello! 👋</p>
             </div>
           )}
 
@@ -629,7 +639,7 @@ export default function ChatPage() {
             <div key={day}>
               <div className="flex items-center gap-3 my-4">
                 <div className="flex-1 h-px bg-border" />
-                <span className="text-xs text-muted-foreground font-medium px-2">{day}</span>
+                <span className="text-[11px] text-muted-foreground font-medium px-3 py-1 bg-muted/50 rounded-full">{day}</span>
                 <div className="flex-1 h-px bg-border" />
               </div>
 
@@ -641,17 +651,21 @@ export default function ChatPage() {
                   <div
                     key={msg.id}
                     data-testid={`message-${msg.id}`}
-                    className={`flex mb-1.5 ${isMine ? "justify-end" : "justify-start"}`}
+                    className={`flex mb-1.5 ${isMine ? "justify-end msg-in-right" : "justify-start msg-in-left"}`}
                     onMouseEnter={() => setHoveredMessageId(msg.id)}
                     onMouseLeave={() => setHoveredMessageId(null)}
                   >
-                    <div className={`flex items-end gap-2 max-w-[75%] sm:max-w-[60%] ${isMine ? "flex-row-reverse" : ""}`}>
+                    <div className={`flex items-end gap-1.5 max-w-[80%] sm:max-w-[65%] ${isMine ? "flex-row-reverse" : ""}`}>
                       {!isMine && (
-                        <UserAvatar displayName={friend?.displayName ?? ""} avatarUrl={friend?.avatarUrl} size="sm" className="mb-0.5" />
+                        <UserAvatar displayName={friend?.displayName ?? ""} avatarUrl={friend?.avatarUrl} size="sm" className="mb-0.5 flex-shrink-0" />
                       )}
 
                       <div className="flex flex-col">
-                        <div className={`relative group px-3 py-2 rounded-2xl ${isMine ? "bg-primary text-primary-foreground rounded-br-sm" : "bg-card text-foreground border border-border rounded-bl-sm"}`}>
+                        <div className={`relative px-3 py-2 rounded-2xl ${
+                          isMine
+                            ? "bg-gradient-to-br from-primary to-violet-500 text-primary-foreground rounded-br-sm shadow-md shadow-primary/20"
+                            : "bg-card text-foreground border border-border rounded-bl-sm shadow-sm"
+                        }`}>
                           {/* Reply preview */}
                           {msg.replyToMessage && <ReplyPreview msg={msg} isMine={isMine} />}
 
@@ -659,15 +673,15 @@ export default function ChatPage() {
                           <MessageContent msg={msg} isMine={isMine} />
 
                           {msg.isEdited && (
-                            <span className={`text-[10px] ${isMine ? "text-primary-foreground/60" : "text-muted-foreground"} ml-1`}>(edited)</span>
+                            <span className={`text-[10px] ${isMine ? "text-primary-foreground/50" : "text-muted-foreground"} ml-1`}>(edited)</span>
                           )}
 
                           {/* Action buttons on hover */}
                           {isHovered && (
-                            <div className={`absolute top-0 ${isMine ? "left-0 -translate-x-full pr-2" : "right-0 translate-x-full pl-2"} flex items-center gap-1`}>
+                            <div className={`absolute top-0 ${isMine ? "left-0 -translate-x-full pr-1.5" : "right-0 translate-x-full pl-1.5"} flex items-center gap-1`}>
                               <button
                                 onClick={() => setReplyingTo(msg)}
-                                className="w-7 h-7 flex items-center justify-center rounded-lg bg-card border border-border text-muted-foreground hover:text-foreground transition-colors"
+                                className="w-7 h-7 flex items-center justify-center rounded-lg bg-card border border-border text-muted-foreground hover:text-foreground transition-colors shadow-sm active:scale-95"
                                 title="Reply"
                               >
                                 <Reply className="w-3 h-3" />
@@ -676,7 +690,7 @@ export default function ChatPage() {
                                 <button
                                   data-testid={`button-edit-${msg.id}`}
                                   onClick={() => { setEditingMessage(msg); setEditContent(msg.content); }}
-                                  className="w-7 h-7 flex items-center justify-center rounded-lg bg-card border border-border text-muted-foreground hover:text-foreground transition-colors"
+                                  className="w-7 h-7 flex items-center justify-center rounded-lg bg-card border border-border text-muted-foreground hover:text-foreground transition-colors shadow-sm active:scale-95"
                                 >
                                   <Edit2 className="w-3 h-3" />
                                 </button>
@@ -684,7 +698,7 @@ export default function ChatPage() {
                               <button
                                 data-testid={`button-delete-${msg.id}`}
                                 onClick={() => handleDelete(msg.id, isMine)}
-                                className="w-7 h-7 flex items-center justify-center rounded-lg bg-card border border-border text-muted-foreground hover:text-destructive transition-colors"
+                                className="w-7 h-7 flex items-center justify-center rounded-lg bg-card border border-border text-muted-foreground hover:text-destructive transition-colors shadow-sm active:scale-95"
                               >
                                 <Trash2 className="w-3 h-3" />
                               </button>
@@ -697,7 +711,7 @@ export default function ChatPage() {
                           {isMine && (
                             msg.isRead
                               ? <CheckCheck className="w-3 h-3 text-primary" />
-                              : <Check className="w-3 h-3 text-muted-foreground" />
+                              : <Check className="w-3 h-3 text-muted-foreground/60" />
                           )}
                         </div>
                       </div>
@@ -714,20 +728,20 @@ export default function ChatPage() {
 
         {/* Upload progress bar */}
         {isUploading && (
-          <div className="px-4 py-1 bg-background border-t border-border">
+          <div className="px-4 py-2 bg-background border-t border-border">
             <div className="flex items-center gap-2">
-              <Loader2 className="w-3 h-3 animate-spin text-primary" />
-              <div className="flex-1 bg-muted rounded-full h-1.5">
-                <div className="bg-primary h-1.5 rounded-full transition-all" style={{ width: `${uploadProgress}%` }} />
+              <Loader2 className="w-3 h-3 animate-spin text-primary flex-shrink-0" />
+              <div className="flex-1 bg-muted rounded-full h-1.5 overflow-hidden">
+                <div className="bg-gradient-to-r from-primary to-violet-500 h-1.5 rounded-full transition-all duration-300" style={{ width: `${uploadProgress}%` }} />
               </div>
-              <span className="text-xs text-muted-foreground">{uploadProgress}%</span>
+              <span className="text-xs text-muted-foreground w-8 text-right">{uploadProgress}%</span>
             </div>
           </div>
         )}
 
         {/* Reply bar */}
         {replyingTo && (
-          <div className="flex items-center gap-2 px-3 py-2 bg-accent border-t border-border">
+          <div className="flex items-center gap-2 px-3 py-2.5 bg-accent/60 border-t border-border animate-in slide-in-from-bottom-1 duration-150">
             <Reply className="w-4 h-4 text-primary flex-shrink-0" />
             <div className="flex-1 min-w-0">
               <p className="text-[10px] font-semibold text-primary">
@@ -737,7 +751,7 @@ export default function ChatPage() {
                 {replyingTo.messageType === "text" ? replyingTo.content : `[${replyingTo.messageType}]`}
               </p>
             </div>
-            <button onClick={() => setReplyingTo(null)} className="text-muted-foreground hover:text-foreground">
+            <button onClick={() => setReplyingTo(null)} className="text-muted-foreground hover:text-foreground transition-colors p-1">
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -745,10 +759,10 @@ export default function ChatPage() {
 
         {/* Edit mode bar */}
         {editingMessage && (
-          <div className="flex items-center gap-2 px-3 py-2 bg-accent border-t border-border">
+          <div className="flex items-center gap-2 px-3 py-2.5 bg-accent/60 border-t border-border animate-in slide-in-from-bottom-1 duration-150">
             <Edit2 className="w-4 h-4 text-primary flex-shrink-0" />
             <p className="text-xs text-muted-foreground flex-1 truncate">Editing: {editingMessage.content}</p>
-            <button onClick={() => { setEditingMessage(null); setEditContent(""); }} className="text-muted-foreground hover:text-foreground">
+            <button onClick={() => { setEditingMessage(null); setEditContent(""); }} className="text-muted-foreground hover:text-foreground transition-colors p-1">
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -756,19 +770,19 @@ export default function ChatPage() {
 
         {/* Voice recording bar */}
         {isRecording && (
-          <div className="flex items-center gap-3 px-4 py-3 bg-destructive/10 border-t border-destructive/30">
-            <span className="w-2 h-2 bg-destructive rounded-full animate-pulse" />
+          <div className="flex items-center gap-3 px-4 py-3 bg-destructive/10 border-t border-destructive/20 animate-in slide-in-from-bottom-1 duration-150">
+            <span className="w-2.5 h-2.5 bg-destructive rounded-full animate-pulse" />
             <span className="text-sm font-medium text-destructive flex-1">
               Recording... {Math.floor(duration / 60)}:{String(duration % 60).padStart(2, "0")}
             </span>
-            <button onClick={cancelRecording} className="text-muted-foreground hover:text-destructive text-xs px-2 py-1 rounded-lg border border-border">
+            <button onClick={cancelRecording} className="text-muted-foreground hover:text-destructive text-xs px-3 py-1.5 rounded-lg border border-border transition-colors">
               Cancel
             </button>
           </div>
         )}
 
         {/* Input area */}
-        <div className="px-3 sm:px-4 py-3 border-t border-border bg-sidebar/30 flex-shrink-0">
+        <div className="px-3 sm:px-4 py-3 border-t border-border bg-sidebar/40 backdrop-blur flex-shrink-0">
           {editingMessage ? (
             <div className="flex gap-2">
               <Input
@@ -788,13 +802,13 @@ export default function ChatPage() {
               </Button>
             </div>
           ) : (
-            <div className="flex gap-2 items-end relative">
+            <div className="flex gap-2 items-end">
               {/* Attach menu */}
               <div className="relative">
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-9 w-9 text-muted-foreground hover:text-foreground flex-shrink-0"
+                  className="h-10 w-10 text-muted-foreground hover:text-foreground hover:bg-accent flex-shrink-0 rounded-xl transition-all active:scale-95"
                   onClick={() => setShowAttachMenu((v) => !v)}
                   disabled={busy || isRecording}
                   title="Attach file"
@@ -815,7 +829,7 @@ export default function ChatPage() {
                 onChange={(e) => handleTyping(e.target.value)}
                 placeholder={isRecording ? "Recording voice..." : "Message..."}
                 data-testid="input-message"
-                className="flex-1 bg-background"
+                className="flex-1 bg-background rounded-xl border-border focus:border-primary transition-colors"
                 disabled={isRecording || busy}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
               />
@@ -824,21 +838,21 @@ export default function ChatPage() {
               <Button
                 variant={isRecording ? "destructive" : "ghost"}
                 size="icon"
-                className="h-9 w-9 flex-shrink-0"
+                className={`h-10 w-10 flex-shrink-0 rounded-xl transition-all active:scale-95 ${!isRecording ? "text-muted-foreground hover:text-foreground hover:bg-accent" : ""}`}
                 onClick={handleVoiceToggle}
                 disabled={busy && !isRecording}
                 title={isRecording ? "Send voice message" : "Record voice message"}
               >
-                {isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4 text-muted-foreground" />}
+                {isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
               </Button>
 
-              {/* Send button — only show when there's text */}
+              {/* Send button */}
               {input.trim() && (
                 <Button
                   onClick={handleSend}
                   disabled={busy}
                   data-testid="button-send"
-                  className="px-3 h-9"
+                  className="px-3 h-10 rounded-xl bg-gradient-to-r from-primary to-violet-500 hover:opacity-90 transition-all active:scale-95 shadow-md shadow-primary/20"
                 >
                   {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                 </Button>
