@@ -23,7 +23,8 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!token || !user) return;
 
-    const newSocket = io({
+    const API_URL = import.meta.env.VITE_API_URL as string | undefined;
+    const newSocket = io(API_URL ?? "", {
       path: "/socket.io",
       auth: { token },
       reconnection: true,

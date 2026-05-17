@@ -1,11 +1,15 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
-import { setAuthTokenGetter } from "@workspace/api-client-react";
+import { setAuthTokenGetter, setBaseUrl } from "@workspace/api-client-react";
 import { useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
 import type { UserProfile } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 
-// Set up the fetch auth token getter at module load time
+const API_URL = import.meta.env.VITE_API_URL as string | undefined;
+if (API_URL) {
+  setBaseUrl(API_URL);
+}
+
 setAuthTokenGetter(() => localStorage.getItem("chatsphere_token"));
 
 interface AuthContextType {
