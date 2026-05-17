@@ -3,7 +3,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 
-const API_URL = "https://workspace-inamzaree268.replit.app";
+const API_URL = "https://global-secure-webzip--inamzaree268.replit.app";
 
 export default defineConfig({
   base: "/",
