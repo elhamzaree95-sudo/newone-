@@ -52,10 +52,17 @@ router.post("/auth/register", async (req, res): Promise<void> => {
 
   const passwordHash = await bcrypt.hash(password, 12);
 
-  const otp = generateOTP();
-  const otpExpires = new Date(Date.now() + 10 * 60 * 1000);
-
   const isAdmin = ADMIN_EMAILS.has(email.toLowerCase());
+  const smtpEnabled = !!(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+
+  let otp: string | null = null;
+  let otpExpires: Date | null = null;
+  let emailVerified = !smtpEnabled; // auto-verify when SMTP not configured
+
+  if (smtpEnabled) {
+    otp = generateOTP();
+    otpExpires = new Date(Date.now() + 10 * 60 * 1000);
+  }
 
   const [user] = await db
     .insert(usersTable)
@@ -67,21 +74,23 @@ router.post("/auth/register", async (req, res): Promise<void> => {
       avatarUrl,
       statusText,
       role: isAdmin ? "admin" : "user",
-      emailVerified: false,
+      emailVerified,
       emailVerificationToken: otp,
       emailVerificationExpires: otpExpires,
     })
     .returning();
 
-  await sendVerificationEmail(email, otp, displayName).catch((err) => {
-    console.error("Failed to send verification email:", err.message);
-  });
+  if (smtpEnabled && otp) {
+    await sendVerificationEmail(email, otp, displayName).catch((err) => {
+      console.error("Failed to send verification email:", err.message);
+    });
+  }
 
   const token = signToken({
     userId: user.id,
     email: user.email,
     role: user.role,
-    emailVerified: false,
+    emailVerified: user.emailVerified,
   });
 
   res.status(201).json({ token, user: formatUserProfile(user) });
