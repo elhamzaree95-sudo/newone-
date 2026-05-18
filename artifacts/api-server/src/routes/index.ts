@@ -7,6 +7,7 @@ import messagesRouter from "./messages";
 import conversationsRouter from "./conversations";
 import storageRouter from "./storage";
 import groupsRouter from "./groups";
+import adminRouter from "./admin";
 
 const router: IRouter = Router();
 
@@ -18,5 +19,6 @@ router.use(friendsRouter);
 router.use(messagesRouter);
 router.use(conversationsRouter);
 router.use(groupsRouter);
+router.use(adminRouter);
 
 export default router;

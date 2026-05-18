@@ -25,6 +25,10 @@ export function formatUserProfile(user: User) {
     isOnline: user.isOnline,
     lastSeen: user.lastSeen?.toISOString() ?? null,
     createdAt: user.createdAt.toISOString(),
+    role: user.role ?? "user",
+    emailVerified: user.emailVerified ?? false,
+    isBanned: user.isBanned ?? false,
+    isMuted: user.isMuted ?? false,
   };
 }
 
@@ -69,15 +73,12 @@ export async function getFriendStatus(
   currentUserId: number,
   targetUserId: number,
 ): Promise<string> {
-  // Check blocked
   const blocked = await isEitherBlocked(currentUserId, targetUserId);
   if (blocked) return "blocked";
 
-  // Check friends
   const friends = await areFriends(currentUserId, targetUserId);
   if (friends) return "friends";
 
-  // Check pending
   const [req] = await db
     .select()
     .from(friendRequestsTable)

@@ -4,3 +4,7 @@ export * from "./friendRequests";
 export * from "./messages";
 export * from "./blocks";
 export * from "./groups";
+export * from "./reports";
+export * from "./announcements";
+export * from "./loginHistory";
+export * from "./adminLogs";

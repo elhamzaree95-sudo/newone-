@@ -16,6 +16,8 @@ import ProfilePage from "@/pages/ProfilePage";
 import UserProfilePage from "@/pages/UserProfilePage";
 import BlockedPage from "@/pages/BlockedPage";
 import SettingsPage from "@/pages/SettingsPage";
+import VerifyEmailPage from "@/pages/VerifyEmailPage";
+import AdminPage from "@/pages/AdminPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -27,20 +29,37 @@ const queryClient = new QueryClient({
   },
 });
 
+function LoadingScreen() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="flex flex-col items-center gap-3">
+        <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+        <span className="text-sm text-muted-foreground">Loading...</span>
+      </div>
+    </div>
+  );
+}
+
 function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
   const { user, isLoading, token } = useAuth();
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-          <span className="text-sm text-muted-foreground">Loading...</span>
-        </div>
-      </div>
-    );
-  }
+  if (isLoading) return <LoadingScreen />;
   if (!token || !user) return <Redirect to="/login" />;
   return <Component />;
+}
+
+function VerifyEmailRoute() {
+  const { user, isLoading, token } = useAuth();
+  if (isLoading) return <LoadingScreen />;
+  if (!token || !user) return <Redirect to="/login" />;
+  return <VerifyEmailPage />;
+}
+
+function AdminRoute() {
+  const { user, isLoading, token, isAdmin } = useAuth();
+  if (isLoading) return <LoadingScreen />;
+  if (!token || !user) return <Redirect to="/login" />;
+  if (!isAdmin) return <Redirect to="/" />;
+  return <AdminPage />;
 }
 
 function PublicRoute({ component: Component }: { component: React.ComponentType }) {
@@ -54,6 +73,8 @@ function Router() {
     <Switch>
       <Route path="/login" component={() => <PublicRoute component={LoginPage} />} />
       <Route path="/register" component={() => <PublicRoute component={RegisterPage} />} />
+      <Route path="/verify-email" component={VerifyEmailRoute} />
+      <Route path="/admin" component={AdminRoute} />
       <Route path="/" component={() => <ProtectedRoute component={HomePage} />} />
       <Route path="/chat/:friendId" component={() => <ProtectedRoute component={ChatPage} />} />
       <Route path="/groups/:groupId" component={() => <ProtectedRoute component={GroupChatPage} />} />

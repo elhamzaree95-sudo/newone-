@@ -12,12 +12,21 @@ if (API_URL) {
 
 setAuthTokenGetter(() => localStorage.getItem("chatsphere_token"));
 
+export interface ExtendedUserProfile extends UserProfile {
+  role?: string;
+  emailVerified?: boolean;
+  isBanned?: boolean;
+  isMuted?: boolean;
+}
+
 interface AuthContextType {
-  user: UserProfile | null;
+  user: ExtendedUserProfile | null;
   token: string | null;
-  login: (token: string, user: UserProfile) => void;
+  login: (token: string, user: ExtendedUserProfile) => void;
   logout: () => void;
+  updateUser: (token: string, user: ExtendedUserProfile) => void;
   isLoading: boolean;
+  isAdmin: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -43,7 +52,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [isError, setLocation]);
 
-  const login = (newToken: string, newUser: UserProfile) => {
+  const login = (newToken: string, newUser: ExtendedUserProfile) => {
+    localStorage.setItem("chatsphere_token", newToken);
+    setToken(newToken);
+    queryClient.setQueryData(getGetMeQueryKey(), newUser);
+    if (!newUser.emailVerified) {
+      setLocation("/verify-email");
+    } else {
+      setLocation("/");
+    }
+  };
+
+  const updateUser = (newToken: string, newUser: ExtendedUserProfile) => {
     localStorage.setItem("chatsphere_token", newToken);
     setToken(newToken);
     queryClient.setQueryData(getGetMeQueryKey(), newUser);
@@ -57,8 +77,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLocation("/login");
   };
 
+  const extendedUser = user as ExtendedUserProfile | undefined;
+  const isAdmin = extendedUser?.role === "admin" || extendedUser?.role === "moderator";
+
   return (
-    <AuthContext.Provider value={{ user: user ?? null, token, login, logout, isLoading: isLoading && !!token }}>
+    <AuthContext.Provider
+      value={{
+        user: extendedUser ?? null,
+        token,
+        login,
+        logout,
+        updateUser,
+        isLoading: isLoading && !!token,
+        isAdmin,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
