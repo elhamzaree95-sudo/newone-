@@ -3,8 +3,8 @@ import { Server as SocketIOServer } from "socket.io";
 import app from "./app";
 import { logger } from "./lib/logger";
 import { verifyToken } from "./lib/auth";
-import { db, usersTable, groupMembersTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { db, usersTable, groupMembersTable, statusesTable } from "@workspace/db";
+import { eq, lt } from "drizzle-orm";
 
 const rawPort = process.env["PORT"];
 
@@ -106,6 +106,20 @@ io.on("connection", (socket) => {
     }
   });
 });
+
+// ─── Status Cleanup Cron ────────────────────────────────────────────────────
+async function cleanupExpiredStatuses() {
+  try {
+    await db.delete(statusesTable).where(lt(statusesTable.expiresAt, new Date()));
+    logger.debug("Expired statuses cleaned up");
+  } catch (err) {
+    logger.error({ err }, "Failed to clean up expired statuses");
+  }
+}
+
+// Run on startup, then every hour
+cleanupExpiredStatuses();
+setInterval(cleanupExpiredStatuses, 60 * 60 * 1000);
 
 httpServer.listen(port, (err?: Error) => {
   if (err) {

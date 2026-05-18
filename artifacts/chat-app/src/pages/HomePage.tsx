@@ -1,14 +1,19 @@
 import { useListConversations, getListConversationsQueryKey } from "@workspace/api-client-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { AppLayout } from "@/components/AppLayout";
 import { UserAvatar } from "@/components/UserAvatar";
 import { CreateGroupModal } from "@/components/CreateGroupModal";
+import { StatusBar, type StatusGroup, type StatusItem } from "@/components/StatusBar";
+import { StatusViewer } from "@/components/StatusViewer";
+import { StatusUpload } from "@/components/StatusUpload";
 import { formatDistanceToNow } from "date-fns";
 import { Zap, Search, Users, Plus, Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSocket } from "@/contexts/SocketContext";
+
+const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? "/api";
 
 interface GroupSummary {
   id: number;
@@ -32,6 +37,28 @@ export default function HomePage() {
   const [loadingGroups, setLoadingGroups] = useState(false);
   const [showCreateGroup, setShowCreateGroup] = useState(false);
 
+  // Status state
+  const [statusGroups, setStatusGroups] = useState<StatusGroup[]>([]);
+  const [myStatuses, setMyStatuses] = useState<StatusItem[]>([]);
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [viewerUserIdx, setViewerUserIdx] = useState(0);
+  const [isMineView, setIsMineView] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
+
+  const loadStatuses = useCallback(() => {
+    const token = getToken();
+    const headers = { Authorization: `Bearer ${token}` };
+    Promise.all([
+      fetch(`${API_BASE}/statuses`, { headers }).then((r) => r.json()).catch(() => []),
+      fetch(`${API_BASE}/statuses/mine`, { headers }).then((r) => r.json()).catch(() => []),
+    ]).then(([groups, mine]) => {
+      setStatusGroups(Array.isArray(groups) ? groups : []);
+      setMyStatuses(Array.isArray(mine) ? mine : []);
+    });
+  }, []);
+
+  useEffect(() => { loadStatuses(); }, [loadStatuses]);
+
   // Poll DMs every 10s as socket fallback
   useEffect(() => {
     const interval = setInterval(() => {
@@ -44,24 +71,27 @@ export default function HomePage() {
   const loadGroups = () => {
     const token = getToken();
     setLoadingGroups(true);
-    fetch("/api/groups", { headers: { Authorization: `Bearer ${token}` } })
+    fetch(`${API_BASE}/groups`, { headers: { Authorization: `Bearer ${token}` } })
       .then((r) => r.json())
       .then((data) => { setGroups(Array.isArray(data) ? data : []); })
       .catch(() => {})
       .finally(() => setLoadingGroups(false));
   };
 
-  useEffect(() => {
-    loadGroups();
-  }, []);
+  useEffect(() => { loadGroups(); }, []);
 
-  // Refresh groups on new group message
+  // Socket events
   useEffect(() => {
     if (!socket) return;
-    const handler = () => loadGroups();
-    socket.on("new_group_message", handler);
-    return () => { socket.off("new_group_message", handler); };
-  }, [socket]);
+    const onGroupMsg = () => loadGroups();
+    const onStatusNew = () => loadStatuses();
+    socket.on("new_group_message", onGroupMsg);
+    socket.on("status:new", onStatusNew);
+    return () => {
+      socket.off("new_group_message", onGroupMsg);
+      socket.off("status:new", onStatusNew);
+    };
+  }, [socket, loadStatuses]);
 
   const handleGroupCreated = (group: { id: number; name: string }) => {
     setShowCreateGroup(false);
@@ -69,6 +99,19 @@ export default function HomePage() {
     setTab("groups");
     setLocation(`/groups/${group.id}`);
   };
+
+  const openViewer = (idx: number) => {
+    setViewerUserIdx(idx);
+    setIsMineView(false);
+    setViewerOpen(true);
+  };
+
+  const openMineViewer = () => {
+    setIsMineView(true);
+    setViewerOpen(true);
+  };
+
+  const showStatusBar = statusGroups.length > 0 || myStatuses.length > 0 || true; // always show for add button
 
   return (
     <AppLayout title="ElhamChat">
@@ -95,6 +138,15 @@ export default function HomePage() {
           {/* DM Tab */}
           {tab === "chats" && (
             <>
+              {/* Status Bar */}
+              <StatusBar
+                groups={statusGroups}
+                myStatuses={myStatuses}
+                onViewStatus={openViewer}
+                onViewMine={openMineViewer}
+                onAddStatus={() => setUploadOpen(true)}
+              />
+
               {loadingDMs && (
                 <div className="space-y-0.5 p-2">
                   {Array.from({ length: 6 }).map((_, i) => (
@@ -186,7 +238,6 @@ export default function HomePage() {
           {/* Groups Tab */}
           {tab === "groups" && (
             <>
-              {/* Create group button */}
               <div className="p-3 pb-0">
                 <button
                   onClick={() => setShowCreateGroup(true)}
@@ -222,7 +273,6 @@ export default function HomePage() {
                   {groups.map((group) => (
                     <Link key={group.id} href={`/groups/${group.id}`}>
                       <div className="flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-accent cursor-pointer transition-all duration-150 active:bg-accent/80">
-                        {/* Group Avatar */}
                         {group.avatarUrl ? (
                           <img src={group.avatarUrl} alt={group.name} className="w-10 h-10 rounded-full object-cover flex-shrink-0" />
                         ) : (
@@ -253,10 +303,35 @@ export default function HomePage() {
         </div>
       </div>
 
+      {/* Modals */}
       {showCreateGroup && (
         <CreateGroupModal
           onClose={() => setShowCreateGroup(false)}
           onCreated={handleGroupCreated}
+        />
+      )}
+
+      {uploadOpen && (
+        <StatusUpload
+          onClose={() => setUploadOpen(false)}
+          onPosted={() => {
+            setUploadOpen(false);
+            loadStatuses();
+          }}
+        />
+      )}
+
+      {viewerOpen && (
+        <StatusViewer
+          groups={statusGroups}
+          myStatuses={myStatuses}
+          initialUserIndex={viewerUserIdx}
+          isMine={isMineView}
+          onClose={() => setViewerOpen(false)}
+          onStatusDeleted={() => {
+            setViewerOpen(false);
+            loadStatuses();
+          }}
         />
       )}
     </AppLayout>

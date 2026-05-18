@@ -8,6 +8,7 @@ import conversationsRouter from "./conversations";
 import storageRouter from "./storage";
 import groupsRouter from "./groups";
 import adminRouter from "./admin";
+import statusesRouter from "./statuses";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use(messagesRouter);
 router.use(conversationsRouter);
 router.use(groupsRouter);
 router.use(adminRouter);
+router.use(statusesRouter);
 
 export default router;

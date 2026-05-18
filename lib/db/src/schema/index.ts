@@ -8,3 +8,4 @@ export * from "./reports";
 export * from "./announcements";
 export * from "./loginHistory";
 export * from "./adminLogs";
+export * from "./statuses";
