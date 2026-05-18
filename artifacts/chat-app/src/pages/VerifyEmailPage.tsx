@@ -162,7 +162,7 @@ export default function VerifyEmailPage() {
           </Button>
         </div>
 
-        <div className="text-center mt-4">
+        <div className="text-center mt-4 space-y-2">
           <p className="text-sm text-muted-foreground">
             Didn't receive a code?{" "}
             <button
@@ -172,6 +172,14 @@ export default function VerifyEmailPage() {
             >
               {isResending ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
               Resend code
+            </button>
+          </p>
+          <p className="text-sm text-muted-foreground">
+            <button
+              onClick={() => updateUser(token!, { ...(user as any), emailVerified: false } as any)}
+              className="text-muted-foreground hover:text-foreground underline cursor-pointer text-xs"
+            >
+              Skip for now and verify later
             </button>
           </p>
         </div>
