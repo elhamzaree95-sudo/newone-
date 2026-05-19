@@ -20,7 +20,7 @@ router.use(friendsRouter);
 router.use(messagesRouter);
 router.use(conversationsRouter);
 router.use(groupsRouter);
-router.use(adminRouter);
 router.use(statusesRouter);
+router.use(adminRouter);
 
 export default router;
