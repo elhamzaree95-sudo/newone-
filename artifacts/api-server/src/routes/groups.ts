@@ -94,10 +94,13 @@ router.get("/groups", requireAuth, async (req: AuthRequest, res): Promise<void> 
 // POST /groups — create group
 router.post("/groups", requireAuth, async (req: AuthRequest, res): Promise<void> => {
   const userId = req.userId!;
+  const isAdmin = req.userRole === "admin" || req.userRole === "moderator";
+
   const schema = z.object({
     name: z.string().min(1).max(100),
     description: z.string().max(500).optional(),
-    memberIds: z.array(z.number().int()).min(1).max(50),
+    memberIds: z.array(z.number().int()).max(50).optional(),
+    isAnnouncement: z.boolean().optional(),
   });
 
   const body = schema.safeParse(req.body);
@@ -106,26 +109,65 @@ router.post("/groups", requireAuth, async (req: AuthRequest, res): Promise<void>
     return;
   }
 
+  const wantsAnnouncement = body.data.isAnnouncement === true;
+
+  // Only admins can create announcement groups
+  if (wantsAnnouncement && !isAdmin) {
+    res.status(403).json({ error: "Only admins can create announcement groups" });
+    return;
+  }
+
+  // Regular groups require at least one member
+  if (!wantsAnnouncement && (!body.data.memberIds || body.data.memberIds.length === 0)) {
+    res.status(400).json({ error: "Please select at least one member" });
+    return;
+  }
+
   const [group] = await db
     .insert(groupsTable)
-    .values({ name: body.data.name, description: body.data.description, createdBy: userId })
+    .values({
+      name: body.data.name,
+      description: body.data.description,
+      createdBy: userId,
+      isAnnouncement: wantsAnnouncement,
+    })
     .returning();
 
-  // Add creator as admin
-  const memberEntries = [
-    { groupId: group.id, userId, role: "admin" },
-    ...body.data.memberIds
-      .filter((id) => id !== userId)
-      .map((id) => ({ groupId: group.id, userId: id, role: "member" })),
-  ];
+  let memberEntries: { groupId: number; userId: number; role: string }[];
+
+  if (wantsAnnouncement) {
+    // Auto-join every existing user as member, creator as admin
+    const allUsers = await db.select({ id: usersTable.id }).from(usersTable);
+    memberEntries = allUsers.map((u) => ({
+      groupId: group.id,
+      userId: u.id,
+      role: u.id === userId ? "admin" : "member",
+    }));
+  } else {
+    memberEntries = [
+      { groupId: group.id, userId, role: "admin" },
+      ...(body.data.memberIds ?? [])
+        .filter((id) => id !== userId)
+        .map((id) => ({ groupId: group.id, userId: id, role: "member" })),
+    ];
+  }
 
   await db.insert(groupMembersTable).values(memberEntries).onConflictDoNothing();
+
+  // Notify members via socket
+  const io = req.app.get("io");
+  if (io) {
+    memberEntries.forEach(({ userId: uid }) => {
+      io.to(`user:${uid}`).emit("group_joined", { groupId: group.id, name: group.name, isAnnouncement: group.isAnnouncement });
+    });
+  }
 
   res.status(201).json({
     id: group.id,
     name: group.name,
     description: group.description ?? null,
     avatarUrl: group.avatarUrl ?? null,
+    isAnnouncement: group.isAnnouncement,
     createdBy: group.createdBy,
     memberCount: memberEntries.length,
     createdAt: group.createdAt.toISOString(),

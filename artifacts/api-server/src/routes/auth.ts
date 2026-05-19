@@ -86,16 +86,15 @@ router.post("/auth/register", async (req, res): Promise<void> => {
     });
   }
 
-  // Auto-join announcement group if one exists
-  const [announcementGroup] = await db
+  // Auto-join ALL announcement groups
+  const announcementGroups = await db
     .select({ id: groupsTable.id })
     .from(groupsTable)
-    .where(eq(groupsTable.isAnnouncement, true))
-    .limit(1);
-  if (announcementGroup) {
+    .where(eq(groupsTable.isAnnouncement, true));
+  if (announcementGroups.length > 0) {
     await db
       .insert(groupMembersTable)
-      .values({ groupId: announcementGroup.id, userId: user.id, role: "member" })
+      .values(announcementGroups.map((g) => ({ groupId: g.id, userId: user.id, role: "member" })))
       .onConflictDoNothing();
   }
 
