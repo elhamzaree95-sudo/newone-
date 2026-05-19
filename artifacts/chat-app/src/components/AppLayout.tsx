@@ -1,6 +1,6 @@
 import { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { Home, Search, Users, User, Settings, Zap } from "lucide-react";
+import { Home, Search, Users, User, Settings, Zap, Shield } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { UserAvatar } from "./UserAvatar";
 import { useListIncomingRequests } from "@workspace/api-client-react";
@@ -22,7 +22,7 @@ const navItems = [
 ];
 
 export function AppLayout({ children, title, showBack, backHref, headerRight }: AppLayoutProps) {
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const [location] = useLocation();
   const { data: incoming } = useListIncomingRequests();
   const pendingCount = incoming?.length ?? 0;
@@ -69,6 +69,23 @@ export function AppLayout({ children, title, showBack, backHref, headerRight }: 
               </Link>
             );
           })}
+          {isAdmin && (
+            <Link href="/admin">
+              <div
+                className={`relative flex items-center gap-3 px-2.5 lg:px-3 py-2.5 rounded-xl transition-all duration-150 cursor-pointer group ${
+                  location.startsWith("/admin")
+                    ? "bg-violet-500/15 text-violet-400 shadow-sm"
+                    : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                }`}
+              >
+                {location.startsWith("/admin") && (
+                  <span className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 bg-violet-400 rounded-r-full" />
+                )}
+                <Shield className="w-[18px] h-[18px] flex-shrink-0" strokeWidth={location.startsWith("/admin") ? 2.5 : 2} />
+                <span className="hidden lg:block text-sm font-medium">Admin</span>
+              </div>
+            </Link>
+          )}
         </nav>
 
         {/* User at bottom */}
@@ -141,6 +158,19 @@ export function AppLayout({ children, title, showBack, backHref, headerRight }: 
               </Link>
             );
           })}
+          {isAdmin && (
+            <Link href="/admin" className="flex-1">
+              <div className={`relative flex flex-col items-center gap-1 py-2.5 transition-all duration-150 ${
+                location.startsWith("/admin") ? "text-violet-400" : "text-muted-foreground active:text-foreground"
+              }`}>
+                <Shield className="w-5 h-5" strokeWidth={location.startsWith("/admin") ? 2.5 : 2} />
+                <span className="text-[10px] font-medium">Admin</span>
+                {location.startsWith("/admin") && (
+                  <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-4 h-0.5 bg-violet-400 rounded-t-full" />
+                )}
+              </div>
+            </Link>
+          )}
         </nav>
       </div>
     </div>
