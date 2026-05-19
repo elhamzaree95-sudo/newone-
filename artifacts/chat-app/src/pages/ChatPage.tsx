@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useParams, useLocation } from "wouter";
+import { useParams, useLocation, Link } from "wouter";
 import {
   useGetMessages,
   getGetMessagesQueryKey,
@@ -733,18 +733,20 @@ export default function ChatPage() {
       backHref="/"
       headerRight={
         friend ? (
-          <div className="flex items-center gap-2.5">
-            <UserAvatar displayName={friend.displayName} avatarUrl={friend.avatarUrl} isOnline={friend.isOnline} size="sm" />
-            <div className="hidden sm:block">
-              <p className="text-[11px] text-muted-foreground leading-tight">
-                {friend.isOnline
-                  ? <span className="text-emerald-400 font-medium">Online</span>
-                  : (friend as any).lastSeen
-                    ? `Last seen ${format(new Date((friend as any).lastSeen), "HH:mm")}`
-                    : "Offline"}
-              </p>
+          <Link href={`/users/${friendId}`}>
+            <div className="flex items-center gap-2.5 cursor-pointer hover:opacity-80 transition-opacity">
+              <UserAvatar displayName={friend.displayName} avatarUrl={friend.avatarUrl} isOnline={friend.isOnline} size="sm" />
+              <div className="hidden sm:block">
+                <p className="text-[11px] text-muted-foreground leading-tight">
+                  {friend.isOnline
+                    ? <span className="text-emerald-400 font-medium">Online</span>
+                    : (friend as any).lastSeen
+                      ? `Last seen ${format(new Date((friend as any).lastSeen), "HH:mm")}`
+                      : "Offline"}
+                </p>
+              </div>
             </div>
-          </div>
+          </Link>
         ) : undefined
       }
     >

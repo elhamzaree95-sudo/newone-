@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useParams, useLocation } from "wouter";
+import { useParams, useLocation, Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSocket } from "@/contexts/SocketContext";
@@ -413,15 +413,17 @@ export default function GroupChatPage() {
             </div>
             <div className="flex gap-3 overflow-x-auto pb-1">
               {group.members.map((m) => (
-                <div key={m.id} className="flex flex-col items-center gap-1 flex-shrink-0">
-                  <div className="relative">
-                    <UserAvatar displayName={m.displayName} avatarUrl={m.avatarUrl} isOnline={m.isOnline} size="sm" />
-                    {m.role === "admin" && (
-                      <span className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-primary rounded-full flex items-center justify-center text-[7px] text-white font-bold">A</span>
-                    )}
+                <Link key={m.id} href={`/users/${m.id}`}>
+                  <div className="flex flex-col items-center gap-1 flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity">
+                    <div className="relative">
+                      <UserAvatar displayName={m.displayName} avatarUrl={m.avatarUrl} isOnline={m.isOnline} size="sm" />
+                      {m.role === "admin" && (
+                        <span className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-primary rounded-full flex items-center justify-center text-[7px] text-white font-bold">A</span>
+                      )}
+                    </div>
+                    <span className="text-[10px] text-muted-foreground truncate max-w-[48px]">{m.displayName}</span>
                   </div>
-                  <span className="text-[10px] text-muted-foreground truncate max-w-[48px]">{m.displayName}</span>
-                </div>
+                </Link>
               ))}
             </div>
           </div>
