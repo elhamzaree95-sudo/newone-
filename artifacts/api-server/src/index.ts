@@ -110,27 +110,46 @@ io.on("connection", (socket) => {
 // ─── Announcement Group Init ─────────────────────────────────────────────────
 async function initAnnouncementGroup() {
   try {
-    const [existing] = await db.select({ id: groupsTable.id }).from(groupsTable).where(eq(groupsTable.isAnnouncement, true)).limit(1);
-    if (existing) { logger.info({ groupId: existing.id }, "Announcement group already exists"); return; }
+    let groupId: number;
 
-    // Find the first admin user
-    const [admin] = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.role, "admin")).limit(1);
-    if (!admin) { logger.warn("No admin user found; skipping announcement group creation"); return; }
+    const [existing] = await db
+      .select({ id: groupsTable.id })
+      .from(groupsTable)
+      .where(eq(groupsTable.isAnnouncement, true))
+      .limit(1);
 
-    const [group] = await db.insert(groupsTable).values({
-      name: "📢 Announcements",
-      description: "Official announcements from the admin. Only admins can post here.",
-      isAnnouncement: true,
-      createdBy: admin.id,
-    }).returning();
+    if (existing) {
+      groupId = existing.id;
+      logger.info({ groupId }, "Announcement group already exists");
+    } else {
+      // Find the first admin user to be the creator
+      const [admin] = await db
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .where(eq(usersTable.role, "admin"))
+        .limit(1);
+      if (!admin) { logger.warn("No admin user found; skipping announcement group creation"); return; }
 
-    await db.insert(groupMembersTable).values({ groupId: group.id, userId: admin.id, role: "admin" });
+      const [group] = await db.insert(groupsTable).values({
+        name: "📢 Announcements",
+        description: "Official announcements from the admin. Only admins can post here.",
+        isAnnouncement: true,
+        createdBy: admin.id,
+      }).returning();
 
-    // Add all existing users as members
-    const allUsers = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, admin.id));
-    // (already added admin above; other users join on registration)
+      groupId = group.id;
+      logger.info({ groupId }, "Announcement group created");
+    }
 
-    logger.info({ groupId: group.id }, "Announcement group created");
+    // Ensure EVERY existing user is a member (safe to re-run; onConflictDoNothing skips duplicates)
+    const allUsers = await db.select({ id: usersTable.id, role: usersTable.role }).from(usersTable);
+    if (allUsers.length > 0) {
+      await db
+        .insert(groupMembersTable)
+        .values(allUsers.map((u) => ({ groupId, userId: u.id, role: u.role === "admin" ? "admin" : "member" })))
+        .onConflictDoNothing();
+      logger.info({ groupId, count: allUsers.length }, "Synced all users into announcement group");
+    }
   } catch (err) {
     logger.error({ err }, "Failed to init announcement group");
   }
