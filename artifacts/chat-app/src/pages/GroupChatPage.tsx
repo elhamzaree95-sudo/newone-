@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import {
   Send, Loader2, Paperclip, Image, Video, Music,
   FileText, MapPin, Mic, MicOff, Reply, Download,
-  Play, Pause, Smile, X, Users,
+  Play, Pause, Smile, X, Users, Shield,
 } from "lucide-react";
 import { format, isToday, isYesterday } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
