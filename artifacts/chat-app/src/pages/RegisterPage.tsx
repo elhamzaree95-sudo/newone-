@@ -9,7 +9,6 @@ import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Loader2, Zap } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import GoogleButton from "@/components/GoogleButton";
 
 const registerSchema = z.object({
   email: z.string().email("Enter a valid email"),
@@ -140,7 +139,6 @@ export default function RegisterPage() {
             </form>
           </Form>
 
-          <GoogleButton />
         </div>
 
         <p className="text-center text-sm text-muted-foreground mt-4">
