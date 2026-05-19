@@ -1,5 +1,6 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
+import { OAuth2Client } from "google-auth-library";
 import { db, usersTable, loginHistoryTable, groupsTable, groupMembersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { signToken, requireAuth, type AuthRequest } from "../lib/auth";
@@ -20,6 +21,89 @@ const ADMIN_EMAILS = new Set(
 function generateOTP(): string {
   return Math.floor(100000 + Math.random() * 900000).toString();
 }
+
+// POST /auth/google
+router.post("/auth/google", async (req, res): Promise<void> => {
+  const { credential } = req.body;
+  if (!credential) {
+    res.status(400).json({ error: "Missing Google credential" });
+    return;
+  }
+
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  if (!clientId) {
+    res.status(500).json({ error: "Google OAuth is not configured on this server" });
+    return;
+  }
+
+  try {
+    const client = new OAuth2Client(clientId);
+    const ticket = await client.verifyIdToken({ idToken: credential, audience: clientId });
+    const payload = ticket.getPayload();
+    if (!payload || !payload.email) {
+      res.status(400).json({ error: "Invalid Google token" });
+      return;
+    }
+
+    const { sub: googleId, email, name, picture } = payload;
+
+    // Try to find user by googleId first
+    let [user] = await db.select().from(usersTable).where(eq(usersTable.googleId, googleId)).limit(1);
+
+    // If not found, try by email (link existing account)
+    if (!user) {
+      const [byEmail] = await db.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
+      if (byEmail) {
+        await db.update(usersTable).set({ googleId, emailVerified: true }).where(eq(usersTable.id, byEmail.id));
+        user = { ...byEmail, googleId, emailVerified: true };
+      }
+    }
+
+    // Create brand-new user
+    if (!user) {
+      const base = email.split("@")[0].replace(/[^a-zA-Z0-9_]/g, "_").slice(0, 20);
+      let username = base;
+      let n = 0;
+      while (true) {
+        const [exists] = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.username, username)).limit(1);
+        if (!exists) break;
+        n++;
+        username = `${base}${n}`;
+      }
+
+      const isAdmin = ADMIN_EMAILS.has(email.toLowerCase());
+      [user] = await db
+        .insert(usersTable)
+        .values({
+          email,
+          username,
+          displayName: name ?? username,
+          passwordHash: null,
+          avatarUrl: picture ?? null,
+          googleId,
+          role: isAdmin ? "admin" : "user",
+          emailVerified: true,
+        })
+        .returning();
+
+      const [announcementGroup] = await db.select({ id: groupsTable.id }).from(groupsTable).where(eq(groupsTable.isAnnouncement, true)).limit(1);
+      if (announcementGroup) {
+        await db.insert(groupMembersTable).values({ groupId: announcementGroup.id, userId: user.id, role: "member" }).onConflictDoNothing();
+      }
+    }
+
+    if (user.isBanned) {
+      res.status(403).json({ error: "Your account has been suspended. Contact support for assistance." });
+      return;
+    }
+
+    const token = signToken({ userId: user.id, email: user.email, role: user.role, emailVerified: user.emailVerified });
+    res.json({ token, user: formatUserProfile(user) });
+  } catch (err: any) {
+    console.error("Google auth error:", err.message);
+    res.status(401).json({ error: "Failed to verify Google token. Please try again." });
+  }
+});
 
 // POST /auth/register
 router.post("/auth/register", async (req, res): Promise<void> => {
