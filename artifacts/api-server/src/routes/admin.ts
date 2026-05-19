@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db, usersTable, messagesTable, reportsTable, announcementsTable, loginHistoryTable, adminLogsTable } from "@workspace/db";
-import { eq, desc, ilike, or, count, and, gte, sql } from "drizzle-orm";
+import { eq, desc, ilike, or, count, and, gte, sql, ne } from "drizzle-orm";
 import { requireAuth, requireAdmin, requireSuperAdmin, type AuthRequest } from "../lib/auth";
 import { formatUserProfile } from "../lib/userHelpers";
 
@@ -271,6 +271,87 @@ router.delete("/admin/announcements/:id", async (req: AuthRequest, res): Promise
   await db.delete(announcementsTable).where(eq(announcementsTable.id, id));
   await db.insert(adminLogsTable).values({ adminId: req.userId!, action: "delete_announcement", targetId: id, targetType: "announcement" });
   res.json({ success: true });
+});
+
+// --- ADMIN DIRECT MESSAGE (bypasses friend requirement) ---
+
+// POST /admin/dm/:userId — admin sends a DM to any user without being friends
+router.post("/admin/dm/:userId", async (req: AuthRequest, res): Promise<void> => {
+  const targetId = Number(req.params.userId);
+  const { content } = req.body;
+  if (!content || typeof content !== "string" || !content.trim()) {
+    res.status(400).json({ error: "content is required" });
+    return;
+  }
+  const [target] = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, targetId)).limit(1);
+  if (!target) { res.status(404).json({ error: "User not found" }); return; }
+
+  const [message] = await db
+    .insert(messagesTable)
+    .values({ senderId: req.userId!, receiverId: targetId, content: content.trim(), messageType: "text" })
+    .returning();
+
+  await db.insert(adminLogsTable).values({ adminId: req.userId!, action: "admin_dm", targetId, targetType: "user", details: content.trim().slice(0, 100) });
+
+  const io = req.app.get("io");
+  if (io) {
+    const formatted = {
+      id: message.id, senderId: message.senderId, receiverId: message.receiverId,
+      content: message.content, messageType: message.messageType,
+      fileUrl: null, fileName: null, fileMimeType: null, fileSize: null,
+      locationLat: null, locationLng: null, locationName: null,
+      replyToMessageId: null, replyToMessage: null,
+      isRead: false, isEdited: false,
+      deletedForSender: false, deletedForReceiver: false,
+      createdAt: message.createdAt.toISOString(), updatedAt: message.updatedAt.toISOString(),
+    };
+    io.to(`user:${targetId}`).emit("new_message", { message: formatted });
+    io.to(`user:${req.userId}`).emit("new_message", { message: formatted });
+  }
+
+  res.status(201).json({ success: true, messageId: message.id });
+});
+
+// POST /admin/broadcast — admin sends a DM to ALL users
+router.post("/admin/broadcast", async (req: AuthRequest, res): Promise<void> => {
+  const { content } = req.body;
+  if (!content || typeof content !== "string" || !content.trim()) {
+    res.status(400).json({ error: "content is required" });
+    return;
+  }
+
+  const allUsers = await db
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .where(ne(usersTable.id, req.userId!));
+
+  const io = req.app.get("io");
+  let sent = 0;
+
+  for (const target of allUsers) {
+    const [message] = await db
+      .insert(messagesTable)
+      .values({ senderId: req.userId!, receiverId: target.id, content: content.trim(), messageType: "text" })
+      .returning();
+
+    if (io) {
+      const formatted = {
+        id: message.id, senderId: message.senderId, receiverId: message.receiverId,
+        content: message.content, messageType: message.messageType,
+        fileUrl: null, fileName: null, fileMimeType: null, fileSize: null,
+        locationLat: null, locationLng: null, locationName: null,
+        replyToMessageId: null, replyToMessage: null,
+        isRead: false, isEdited: false,
+        deletedForSender: false, deletedForReceiver: false,
+        createdAt: message.createdAt.toISOString(), updatedAt: message.updatedAt.toISOString(),
+      };
+      io.to(`user:${target.id}`).emit("new_message", { message: formatted });
+    }
+    sent++;
+  }
+
+  await db.insert(adminLogsTable).values({ adminId: req.userId!, action: "broadcast", targetId: null, targetType: "all_users", details: content.trim().slice(0, 100) });
+  res.json({ success: true, sent });
 });
 
 // --- ACTIVITY LOGS ---

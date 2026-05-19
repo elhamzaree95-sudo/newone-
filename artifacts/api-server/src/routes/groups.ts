@@ -71,6 +71,7 @@ router.get("/groups", requireAuth, async (req: AuthRequest, res): Promise<void> 
         name: g.name,
         description: g.description ?? null,
         avatarUrl: g.avatarUrl ?? null,
+        isAnnouncement: g.isAnnouncement,
         createdBy: g.createdBy,
         memberCount: members.length,
         lastMessage: latestMsg?.content ?? null,
@@ -79,6 +80,13 @@ router.get("/groups", requireAuth, async (req: AuthRequest, res): Promise<void> 
       };
     }),
   );
+
+  // Announcement groups always appear first
+  result.sort((a, b) => {
+    if (a.isAnnouncement && !b.isAnnouncement) return -1;
+    if (!a.isAnnouncement && b.isAnnouncement) return 1;
+    return 0;
+  });
 
   res.json(result);
 });
@@ -152,6 +160,7 @@ router.get("/groups/:groupId", requireAuth, async (req: AuthRequest, res): Promi
     name: group.name,
     description: group.description ?? null,
     avatarUrl: group.avatarUrl ?? null,
+    isAnnouncement: group.isAnnouncement,
     createdBy: group.createdBy,
     members,
     createdAt: group.createdAt.toISOString(),
@@ -209,6 +218,13 @@ router.post("/groups/:groupId/messages", requireAuth, async (req: AuthRequest, r
     .limit(1);
 
   if (isMember.length === 0) { res.status(403).json({ error: "Not a member" }); return; }
+
+  // Announcement groups: only admin/moderator can post
+  const [group] = await db.select({ isAnnouncement: groupsTable.isAnnouncement }).from(groupsTable).where(eq(groupsTable.id, groupId)).limit(1);
+  if (group?.isAnnouncement && req.userRole !== "admin" && req.userRole !== "moderator") {
+    res.status(403).json({ error: "Only admins can post in announcement channels" });
+    return;
+  }
 
   const schema = z.object({
     content: z.string().default(""),

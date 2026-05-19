@@ -1,6 +1,6 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
-import { db, usersTable, loginHistoryTable } from "@workspace/db";
+import { db, usersTable, loginHistoryTable, groupsTable, groupMembersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { signToken, requireAuth, type AuthRequest } from "../lib/auth";
 import { RegisterBody, LoginBody, UpdateProfileBody } from "@workspace/api-zod";
@@ -84,6 +84,19 @@ router.post("/auth/register", async (req, res): Promise<void> => {
     await sendVerificationEmail(email, otp, displayName).catch((err) => {
       console.error("Failed to send verification email:", err.message);
     });
+  }
+
+  // Auto-join announcement group if one exists
+  const [announcementGroup] = await db
+    .select({ id: groupsTable.id })
+    .from(groupsTable)
+    .where(eq(groupsTable.isAnnouncement, true))
+    .limit(1);
+  if (announcementGroup) {
+    await db
+      .insert(groupMembersTable)
+      .values({ groupId: announcementGroup.id, userId: user.id, role: "member" })
+      .onConflictDoNothing();
   }
 
   const token = signToken({

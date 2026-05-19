@@ -6,6 +6,7 @@ export const groupsTable = pgTable("groups", {
   name: text("name").notNull(),
   description: text("description"),
   avatarUrl: text("avatar_url"),
+  isAnnouncement: boolean("is_announcement").notNull().default(false),
   createdBy: integer("created_by")
     .notNull()
     .references(() => usersTable.id, { onDelete: "cascade" }),

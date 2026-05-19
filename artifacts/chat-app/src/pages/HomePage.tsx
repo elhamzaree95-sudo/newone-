@@ -80,6 +80,14 @@ export default function HomePage() {
 
   useEffect(() => { loadGroups(); }, []);
 
+  // Auto-switch to groups tab when user has an announcement group and no DMs yet
+  useEffect(() => {
+    const hasAnnouncement = groups.some((g: any) => g.isAnnouncement);
+    if (hasAnnouncement && !loadingDMs && (!conversations || (conversations as any[]).length === 0)) {
+      setTab("groups");
+    }
+  }, [groups, conversations, loadingDMs]);
+
   // Socket events
   useEffect(() => {
     if (!socket) return;

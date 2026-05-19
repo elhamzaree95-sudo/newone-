@@ -57,6 +57,7 @@ interface GroupDetail {
   name: string;
   description: string | null;
   avatarUrl: string | null;
+  isAnnouncement: boolean;
   createdBy: number;
   members: GroupMember[];
   createdAt: string;
@@ -247,7 +248,7 @@ export default function GroupChatPage() {
   const params = useParams<{ groupId: string }>();
   const groupId = parseInt(params.groupId ?? "0", 10);
   const [, setLocation] = useLocation();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const { socket } = useSocket();
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -537,67 +538,74 @@ export default function GroupChatPage() {
           </div>
         )}
 
-        {/* Input area */}
-        <div className="px-3 sm:px-4 py-3 border-t border-border bg-sidebar/40 backdrop-blur flex-shrink-0">
-          <div className="flex gap-2 items-end">
-            {/* Attach */}
-            <div className="relative" onClick={(e) => e.stopPropagation()}>
-              <Button variant="ghost" size="icon"
-                className="h-10 w-10 text-muted-foreground hover:text-foreground hover:bg-accent rounded-xl transition-all active:scale-95"
-                onClick={() => { setShowAttachMenu((v) => !v); setShowStickerPanel(false); }}
-                disabled={busy || isRecording}>
-                <Paperclip className="w-4 h-4" />
-              </Button>
-              {showAttachMenu && (
-                <div className="absolute bottom-full mb-2 left-0 bg-popover border border-border rounded-2xl shadow-xl p-2 flex flex-col gap-0.5 z-10 min-w-[160px] animate-in slide-in-from-bottom-2 duration-150">
-                  {[
-                    { label: "Photo", icon: <Image className="w-4 h-4 text-blue-400" />, accept: "image/*", type: "image" as const },
-                    { label: "Video", icon: <Video className="w-4 h-4 text-purple-400" />, accept: "video/*", type: "video" as const },
-                    { label: "Audio", icon: <Music className="w-4 h-4 text-green-400" />, accept: "audio/*", type: "audio" as const },
-                    { label: "Document", icon: <FileText className="w-4 h-4 text-orange-400" />, accept: "*/*", type: "document" as const },
-                  ].map((item) => (
-                    <button key={item.label} onClick={() => makeInputRef(item.accept, item.type)}
-                      className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-accent text-sm text-left transition-colors">
-                      {item.icon} {item.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Stickers */}
-            <div className="relative" onClick={(e) => e.stopPropagation()}>
-              <Button variant="ghost" size="icon"
-                className={`h-10 w-10 rounded-xl transition-all active:scale-95 ${showStickerPanel ? "text-primary bg-accent" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}
-                onClick={() => { setShowStickerPanel((v) => !v); setShowAttachMenu(false); }}
-                disabled={busy || isRecording}>
-                <Smile className="w-4 h-4" />
-              </Button>
-              {showStickerPanel && (
-                <StickerPanel onSelect={handleSendSticker} onClose={() => setShowStickerPanel(false)} />
-              )}
-            </div>
-
-            <Input value={input} onChange={(e) => setInput(e.target.value)}
-              placeholder={isRecording ? "Recording..." : "Message..."}
-              className="flex-1 bg-background rounded-xl border-border focus:border-primary"
-              disabled={isRecording || busy}
-              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }} />
-
-            <Button variant={isRecording ? "destructive" : "ghost"} size="icon"
-              className={`h-10 w-10 rounded-xl transition-all active:scale-95 ${!isRecording ? "text-muted-foreground hover:text-foreground hover:bg-accent" : ""}`}
-              onClick={handleVoiceToggle} disabled={busy && !isRecording}>
-              {isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-            </Button>
-
-            {input.trim() && (
-              <Button onClick={handleSend} disabled={busy}
-                className="px-3 h-10 rounded-xl bg-gradient-to-r from-primary to-violet-500 hover:opacity-90 transition-all active:scale-95 shadow-md shadow-primary/20">
-                {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-              </Button>
-            )}
+        {/* Input area — hidden for non-admins in announcement groups */}
+        {group?.isAnnouncement && !isAdmin ? (
+          <div className="px-4 py-3 border-t border-border bg-violet-500/5 flex items-center justify-center gap-2 flex-shrink-0">
+            <Shield className="w-4 h-4 text-violet-400 flex-shrink-0" />
+            <p className="text-sm text-muted-foreground">This is an announcement channel. Only admins can post here.</p>
           </div>
-        </div>
+        ) : (
+          <div className="px-3 sm:px-4 py-3 border-t border-border bg-sidebar/40 backdrop-blur flex-shrink-0">
+            <div className="flex gap-2 items-end">
+              {/* Attach */}
+              <div className="relative" onClick={(e) => e.stopPropagation()}>
+                <Button variant="ghost" size="icon"
+                  className="h-10 w-10 text-muted-foreground hover:text-foreground hover:bg-accent rounded-xl transition-all active:scale-95"
+                  onClick={() => { setShowAttachMenu((v) => !v); setShowStickerPanel(false); }}
+                  disabled={busy || isRecording}>
+                  <Paperclip className="w-4 h-4" />
+                </Button>
+                {showAttachMenu && (
+                  <div className="absolute bottom-full mb-2 left-0 bg-popover border border-border rounded-2xl shadow-xl p-2 flex flex-col gap-0.5 z-10 min-w-[160px] animate-in slide-in-from-bottom-2 duration-150">
+                    {[
+                      { label: "Photo", icon: <Image className="w-4 h-4 text-blue-400" />, accept: "image/*", type: "image" as const },
+                      { label: "Video", icon: <Video className="w-4 h-4 text-purple-400" />, accept: "video/*", type: "video" as const },
+                      { label: "Audio", icon: <Music className="w-4 h-4 text-green-400" />, accept: "audio/*", type: "audio" as const },
+                      { label: "Document", icon: <FileText className="w-4 h-4 text-orange-400" />, accept: "*/*", type: "document" as const },
+                    ].map((item) => (
+                      <button key={item.label} onClick={() => makeInputRef(item.accept, item.type)}
+                        className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-accent text-sm text-left transition-colors">
+                        {item.icon} {item.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Stickers */}
+              <div className="relative" onClick={(e) => e.stopPropagation()}>
+                <Button variant="ghost" size="icon"
+                  className={`h-10 w-10 rounded-xl transition-all active:scale-95 ${showStickerPanel ? "text-primary bg-accent" : "text-muted-foreground hover:text-foreground hover:bg-accent"}`}
+                  onClick={() => { setShowStickerPanel((v) => !v); setShowAttachMenu(false); }}
+                  disabled={busy || isRecording}>
+                  <Smile className="w-4 h-4" />
+                </Button>
+                {showStickerPanel && (
+                  <StickerPanel onSelect={handleSendSticker} onClose={() => setShowStickerPanel(false)} />
+                )}
+              </div>
+
+              <Input value={input} onChange={(e) => setInput(e.target.value)}
+                placeholder={isRecording ? "Recording..." : "Message..."}
+                className="flex-1 bg-background rounded-xl border-border focus:border-primary"
+                disabled={isRecording || busy}
+                onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }} />
+
+              <Button variant={isRecording ? "destructive" : "ghost"} size="icon"
+                className={`h-10 w-10 rounded-xl transition-all active:scale-95 ${!isRecording ? "text-muted-foreground hover:text-foreground hover:bg-accent" : ""}`}
+                onClick={handleVoiceToggle} disabled={busy && !isRecording}>
+                {isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+              </Button>
+
+              {input.trim() && (
+                <Button onClick={handleSend} disabled={busy}
+                  className="px-3 h-10 rounded-xl bg-gradient-to-r from-primary to-violet-500 hover:opacity-90 transition-all active:scale-95 shadow-md shadow-primary/20">
+                  {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </AppLayout>
   );

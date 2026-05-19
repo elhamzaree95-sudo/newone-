@@ -7,8 +7,9 @@ import {
   Users, MessageSquare, Flag, Megaphone, Activity,
   Shield, Search, Ban, Volume2, VolumeX, Trash2,
   LogOut, RefreshCw, CheckCircle, XCircle, ChevronLeft,
-  ChevronRight, Plus, Crown, Loader2, BarChart3
+  ChevronRight, Plus, Crown, Loader2, BarChart3, Send
 } from "lucide-react";
+import { useLocation } from "wouter";
 
 function getApiBase(): string {
   return (import.meta.env.VITE_API_URL as string | undefined) ?? "/api";
@@ -259,6 +260,13 @@ function UsersTab() {
                       <Button size="sm" variant="outline" className="h-7 px-2 text-xs text-yellow-400 border-yellow-400/30 hover:bg-yellow-400/10"
                         onClick={() => { if (confirm(`Force logout ${u.displayName}?`)) doAction("POST", `/admin/users/${u.id}/force-logout`); }}>
                         <LogOut className="w-3 h-3" />
+                      </Button>
+                      <Button size="sm" variant="outline" className="h-7 px-2 text-xs text-blue-400 border-blue-400/30 hover:bg-blue-400/10"
+                        onClick={() => {
+                          const msg = prompt(`Send a DM to ${u.displayName}:`);
+                          if (msg?.trim()) doAction("POST", `/admin/dm/${u.id}`, { content: msg.trim() });
+                        }}>
+                        <Send className="w-3 h-3 mr-1" />DM
                       </Button>
                       <Button size="sm" variant="outline" className="h-7 px-2 text-xs text-red-500 border-red-500/30 hover:bg-red-500/10"
                         onClick={() => { if (confirm(`Delete ${u.displayName}'s account? This is permanent.`)) doAction("DELETE", `/admin/users/${u.id}`); }}>

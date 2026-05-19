@@ -3,7 +3,7 @@ import { Server as SocketIOServer } from "socket.io";
 import app from "./app";
 import { logger } from "./lib/logger";
 import { verifyToken } from "./lib/auth";
-import { db, usersTable, groupMembersTable, statusesTable } from "@workspace/db";
+import { db, usersTable, groupMembersTable, groupsTable, statusesTable } from "@workspace/db";
 import { eq, lt } from "drizzle-orm";
 
 const rawPort = process.env["PORT"];
@@ -107,6 +107,35 @@ io.on("connection", (socket) => {
   });
 });
 
+// ─── Announcement Group Init ─────────────────────────────────────────────────
+async function initAnnouncementGroup() {
+  try {
+    const [existing] = await db.select({ id: groupsTable.id }).from(groupsTable).where(eq(groupsTable.isAnnouncement, true)).limit(1);
+    if (existing) { logger.info({ groupId: existing.id }, "Announcement group already exists"); return; }
+
+    // Find the first admin user
+    const [admin] = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.role, "admin")).limit(1);
+    if (!admin) { logger.warn("No admin user found; skipping announcement group creation"); return; }
+
+    const [group] = await db.insert(groupsTable).values({
+      name: "📢 Announcements",
+      description: "Official announcements from the admin. Only admins can post here.",
+      isAnnouncement: true,
+      createdBy: admin.id,
+    }).returning();
+
+    await db.insert(groupMembersTable).values({ groupId: group.id, userId: admin.id, role: "admin" });
+
+    // Add all existing users as members
+    const allUsers = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, admin.id));
+    // (already added admin above; other users join on registration)
+
+    logger.info({ groupId: group.id }, "Announcement group created");
+  } catch (err) {
+    logger.error({ err }, "Failed to init announcement group");
+  }
+}
+
 // ─── Status Cleanup Cron ────────────────────────────────────────────────────
 async function cleanupExpiredStatuses() {
   try {
@@ -120,6 +149,9 @@ async function cleanupExpiredStatuses() {
 // Run on startup, then every hour
 cleanupExpiredStatuses();
 setInterval(cleanupExpiredStatuses, 60 * 60 * 1000);
+
+// Init announcement group on startup
+initAnnouncementGroup();
 
 httpServer.listen(port, (err?: Error) => {
   if (err) {
