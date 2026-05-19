@@ -17,65 +17,47 @@ export function useFileUpload() {
     setIsUploading(true);
     setUploadProgress(0);
 
-    try {
-      const token = localStorage.getItem("chatsphere_token");
+    const token = localStorage.getItem("chatsphere_token");
 
-      // Step 1: Request a presigned upload URL
-      const urlRes = await fetch(`${API_BASE}/storage/uploads/request-url`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          name: file.name,
-          size: file.size,
-          contentType: file.type || "application/octet-stream",
-        }),
-      });
+    const objectPath = await new Promise<string>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `${API_BASE}/storage/uploads/file`);
+      xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+      xhr.setRequestHeader("X-File-Name", encodeURIComponent(file.name));
+      if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
 
-      if (!urlRes.ok) {
-        const err = await urlRes.json().catch(() => ({ error: "Upload failed" }));
-        throw new Error((err as any).error ?? "Failed to get upload URL");
-      }
-
-      const { uploadURL, objectPath } = await urlRes.json() as { uploadURL: string; objectPath: string };
-
-      // Step 2: Upload file directly to GCS presigned URL using XHR for progress
-      await new Promise<void>((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open("PUT", uploadURL);
-        xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
-
-        xhr.upload.onprogress = (e) => {
-          if (e.lengthComputable) {
-            setUploadProgress(Math.round((e.loaded / e.total) * 100));
-          }
-        };
-
-        xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) {
-            resolve();
-          } else {
-            reject(new Error(`Upload failed with status ${xhr.status}`));
-          }
-        };
-
-        xhr.onerror = () => reject(new Error("Upload network error"));
-        xhr.send(file);
-      });
-
-      setUploadProgress(100);
-
-      return {
-        objectPath,
-        fileName: file.name,
-        fileMimeType: file.type || "application/octet-stream",
-        fileSize: file.size,
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) {
+          setUploadProgress(Math.round((e.loaded / e.total) * 100));
+        }
       };
-    } finally {
-      setIsUploading(false);
-    }
+
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            const { objectPath } = JSON.parse(xhr.responseText) as { objectPath: string };
+            setUploadProgress(100);
+            resolve(objectPath);
+          } catch {
+            reject(new Error("Invalid upload response"));
+          }
+        } else {
+          reject(new Error(`Upload failed with status ${xhr.status}`));
+        }
+      };
+
+      xhr.onerror = () => reject(new Error("Upload network error"));
+      xhr.send(file);
+    });
+
+    setIsUploading(false);
+
+    return {
+      objectPath,
+      fileName: file.name,
+      fileMimeType: file.type || "application/octet-stream",
+      fileSize: file.size,
+    };
   };
 
   return { uploadFile, isUploading, uploadProgress };

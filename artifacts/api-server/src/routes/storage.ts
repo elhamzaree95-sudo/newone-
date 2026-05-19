@@ -1,5 +1,8 @@
-import { Router, type IRouter, type Request, type Response } from "express";
+import { Router, raw, type IRouter, type Request, type Response } from "express";
 import { Readable } from "stream";
+import { randomUUID } from "crypto";
+import path from "path";
+import fs from "fs";
 import {
   RequestUploadUrlBody,
   RequestUploadUrlResponse,
@@ -9,6 +12,50 @@ import { ObjectPermission } from "../lib/objectAcl";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
+
+const UPLOADS_DIR = path.join(process.cwd(), "local_uploads");
+
+/**
+ * POST /storage/uploads/file
+ * Direct file upload — no object storage required.
+ * Accepts raw binary body with Content-Type and X-File-Name headers.
+ */
+router.post("/storage/uploads/file", raw({ type: "*/*", limit: "50mb" }), async (req: Request, res: Response) => {
+  try {
+    const rawName = req.headers["x-file-name"] as string | undefined;
+    const fileName = rawName ? decodeURIComponent(rawName) : "upload";
+    const ext = fileName.includes(".") ? fileName.split(".").pop()!.replace(/[^a-zA-Z0-9]/g, "") : "bin";
+    const id = randomUUID();
+    const savedName = `${id}.${ext}`;
+
+    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+    fs.writeFileSync(path.join(UPLOADS_DIR, savedName), req.body as Buffer);
+
+    // Return path in /objects/local/ format so getFileUrl() maps it correctly
+    res.json({ objectPath: `/objects/local/${savedName}` });
+  } catch (err) {
+    req.log.error({ err }, "Direct upload failed");
+    res.status(500).json({ error: "Upload failed" });
+  }
+});
+
+/**
+ * GET /storage/objects/local/:filename
+ * Serve locally uploaded files. Must be registered BEFORE the generic *path handler.
+ */
+router.get("/storage/objects/local/:filename", (req: Request, res: Response) => {
+  const filename = req.params.filename as string;
+  if (!filename || filename.includes("..") || filename.includes("/")) {
+    res.status(400).json({ error: "Invalid filename" });
+    return;
+  }
+  const filePath = path.join(UPLOADS_DIR, filename);
+  if (!fs.existsSync(filePath)) {
+    res.status(404).json({ error: "File not found" });
+    return;
+  }
+  res.sendFile(filePath);
+});
 
 /**
  * POST /storage/uploads/request-url

@@ -5,7 +5,9 @@ import { Link } from "wouter";
 
 export default function SettingsPage() {
   const [isDark, setIsDark] = useState(() => {
-    return localStorage.getItem("theme") === "dark" || document.documentElement.classList.contains("dark");
+    const stored = localStorage.getItem("theme");
+    if (stored) return stored === "dark";
+    return true;
   });
 
   useEffect(() => {

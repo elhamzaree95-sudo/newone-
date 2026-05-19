@@ -66,7 +66,7 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* LIGHT MODE (defaults to dark theme) */
+/* LIGHT MODE */
 :root {
   --button-outline: rgba(0,0,0, .10);
   --badge-outline: rgba(0,0,0, .05);
@@ -74,36 +74,36 @@
   --elevate-1: rgba(0,0,0, .03);
   --elevate-2: rgba(0,0,0, .08);
 
-  --background: 224 71% 4%;
-  --foreground: 213 31% 91%;
-  --border: 216 34% 17%;
-  --card: 222 47% 7%;
-  --card-foreground: 213 31% 91%;
-  --card-border: 216 34% 14%;
-  --sidebar: 222 47% 6%;
-  --sidebar-foreground: 213 31% 91%;
-  --sidebar-border: 216 34% 14%;
-  --sidebar-primary: 226 100% 65%;
+  --background: 220 20% 97%;
+  --foreground: 222 47% 11%;
+  --border: 220 13% 88%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 47% 11%;
+  --card-border: 220 13% 85%;
+  --sidebar: 220 20% 94%;
+  --sidebar-foreground: 222 47% 11%;
+  --sidebar-border: 220 13% 85%;
+  --sidebar-primary: 226 100% 60%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 216 34% 11%;
-  --sidebar-accent-foreground: 213 31% 91%;
-  --sidebar-ring: 226 100% 65%;
-  --popover: 222 47% 7%;
-  --popover-foreground: 213 31% 91%;
-  --popover-border: 216 34% 17%;
-  --primary: 226 100% 65%;
+  --sidebar-accent: 220 13% 90%;
+  --sidebar-accent-foreground: 222 47% 11%;
+  --sidebar-ring: 226 100% 60%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 47% 11%;
+  --popover-border: 220 13% 88%;
+  --primary: 226 100% 60%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 216 34% 11%;
-  --secondary-foreground: 213 31% 91%;
-  --muted: 216 34% 11%;
-  --muted-foreground: 215 20% 55%;
-  --accent: 216 34% 14%;
-  --accent-foreground: 213 31% 91%;
-  --destructive: 0 63% 50%;
+  --secondary: 220 13% 91%;
+  --secondary-foreground: 222 47% 11%;
+  --muted: 220 13% 91%;
+  --muted-foreground: 215 16% 47%;
+  --accent: 220 13% 91%;
+  --accent-foreground: 222 47% 11%;
+  --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 100%;
-  --input: 216 34% 17%;
-  --ring: 226 100% 65%;
-  --chart-1: 226 100% 65%;
+  --input: 220 13% 88%;
+  --ring: 226 100% 60%;
+  --chart-1: 226 100% 60%;
   --chart-2: 262 83% 58%;
   --chart-3: 190 80% 45%;
   --chart-4: 142 71% 45%;

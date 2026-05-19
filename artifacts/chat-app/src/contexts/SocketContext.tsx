@@ -27,6 +27,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     const newSocket = io(API_URL ?? "", {
       path: "/socket.io",
       auth: { token },
+      transports: ["websocket", "polling"],
       reconnection: true,
       reconnectionAttempts: Infinity,
       reconnectionDelay: 1000,

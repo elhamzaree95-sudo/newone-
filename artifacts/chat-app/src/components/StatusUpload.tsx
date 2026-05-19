@@ -40,16 +40,27 @@ export function StatusUpload({ onClose, onPosted }: StatusUploadProps) {
 
   async function uploadFile(f: File): Promise<string> {
     const token = getToken();
-    const res = await fetch(`${API_BASE}/storage/uploads/request-url`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ name: f.name, size: f.size, contentType: f.type }),
+    return new Promise<string>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `${API_BASE}/storage/uploads/file`);
+      xhr.setRequestHeader("Content-Type", f.type || "application/octet-stream");
+      xhr.setRequestHeader("X-File-Name", encodeURIComponent(f.name));
+      if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            const { objectPath } = JSON.parse(xhr.responseText) as { objectPath: string };
+            resolve(objectPath);
+          } catch {
+            reject(new Error("Invalid upload response"));
+          }
+        } else {
+          reject(new Error("Upload failed"));
+        }
+      };
+      xhr.onerror = () => reject(new Error("Upload network error"));
+      xhr.send(f);
     });
-    if (!res.ok) throw new Error("Failed to get upload URL");
-    const { uploadURL, objectPath } = await res.json();
-    const put = await fetch(uploadURL, { method: "PUT", body: f, headers: { "Content-Type": f.type } });
-    if (!put.ok) throw new Error("Upload failed");
-    return objectPath as string;
   }
 
   async function handlePost() {
