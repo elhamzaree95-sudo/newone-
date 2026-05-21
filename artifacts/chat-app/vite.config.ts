@@ -67,15 +67,15 @@ export default defineConfig({
       strict: true,
     },
     proxy: {
+      "/api/socket.io": {
+        target: `http://localhost:${process.env.API_PORT ?? 8080}`,
+        changeOrigin: true,
+        ws: true,
+      },
       "/api": {
         target: `http://localhost:${process.env.API_PORT ?? 8080}`,
         changeOrigin: true,
         ws: false,
-      },
-      "/socket.io": {
-        target: `http://localhost:${process.env.API_PORT ?? 8080}`,
-        changeOrigin: true,
-        ws: true,
       },
     },
   },

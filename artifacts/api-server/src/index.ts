@@ -25,7 +25,7 @@ const io = new SocketIOServer(httpServer, {
     origin: "*",
     methods: ["GET", "POST"],
   },
-  path: "/socket.io",
+  path: "/api/socket.io",
   pingInterval: 10000,
   pingTimeout: 30000,
   connectTimeout: 30000,

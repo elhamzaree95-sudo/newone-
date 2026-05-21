@@ -26,7 +26,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
     const API_URL = import.meta.env.VITE_API_URL as string | undefined;
     const newSocket = io(API_URL ?? "", {
-      path: "/socket.io",
+      path: "/api/socket.io",
       auth: { token },
       transports: ["polling", "websocket"],
       reconnection: true,
