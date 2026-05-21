@@ -2,8 +2,11 @@ import { useState, useEffect } from "react";
 import { AppLayout } from "@/components/AppLayout";
 import { Moon, Sun, ShieldBan, Users, Zap } from "lucide-react";
 import { Link } from "wouter";
+import { FeedbackButton } from "@/components/FeedbackModal";
+import { useAuth } from "@/contexts/AuthContext";
 
 export default function SettingsPage() {
+  const { user } = useAuth();
   const [isDark, setIsDark] = useState(() => {
     const stored = localStorage.getItem("theme");
     if (stored) return stored === "dark";
@@ -81,6 +84,18 @@ export default function SettingsPage() {
                 </svg>
               </div>
             </Link>
+          </div>
+
+          {/* Feedback */}
+          <div className="bg-card border border-border rounded-2xl overflow-hidden">
+            <div className="px-4 py-3 border-b border-border">
+              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Support</h3>
+            </div>
+            <FeedbackButton
+              variant="button"
+              prefillName={user?.displayName ?? ""}
+              prefillEmail={user?.email ?? ""}
+            />
           </div>
 
           {/* About */}

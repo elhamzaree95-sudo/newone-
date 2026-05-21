@@ -50,6 +50,48 @@ export async function sendVerificationEmail(email: string, code: string, display
   await transporter.sendMail({ from: SMTP_FROM, to: email, subject, html });
 }
 
+export async function sendFeedbackEmail(
+  fromEmail: string,
+  fromName: string,
+  subject: string,
+  message: string,
+): Promise<void> {
+  const FEEDBACK_TO = "elhamzaree321@gmail.com";
+  const html = `
+    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;background:#0d0d1a;color:#e2e8f0;border-radius:12px;overflow:hidden;">
+      <div style="background:linear-gradient(135deg,#6366f1,#8b5cf6);padding:28px 32px;text-align:center;">
+        <h1 style="margin:0;font-size:22px;color:#fff;">⚡ ${APP_NAME} — User Feedback</h1>
+      </div>
+      <div style="padding:32px;">
+        <table style="width:100%;border-collapse:collapse;margin-bottom:24px;">
+          <tr><td style="color:#94a3b8;padding:6px 0;width:100px;font-size:14px;">From</td><td style="color:#e2e8f0;font-size:14px;">${fromName} &lt;${fromEmail}&gt;</td></tr>
+          <tr><td style="color:#94a3b8;padding:6px 0;font-size:14px;">Subject</td><td style="color:#e2e8f0;font-size:14px;">${subject}</td></tr>
+        </table>
+        <div style="background:#1e1e3a;border-left:4px solid #6366f1;border-radius:8px;padding:20px;">
+          <p style="margin:0;color:#cbd5e1;line-height:1.7;font-size:15px;white-space:pre-wrap;">${message}</p>
+        </div>
+        <p style="color:#475569;font-size:12px;margin-top:24px;">This feedback was submitted via the ${APP_NAME} app.</p>
+      </div>
+    </div>
+  `;
+
+  if (!isEmailConfigured()) {
+    console.log(`\n📩 [DEV MODE] Feedback from ${fromEmail}\nSubject: ${subject}\nMessage: ${message}\n`);
+    return;
+  }
+
+  const transporter = createTransporter();
+  if (!transporter) return;
+
+  await transporter.sendMail({
+    from: SMTP_FROM,
+    to: FEEDBACK_TO,
+    replyTo: fromEmail,
+    subject: `[Feedback] ${subject}`,
+    html,
+  });
+}
+
 export async function sendAnnouncementEmail(emails: string[], title: string, content: string): Promise<void> {
   if (!isEmailConfigured()) {
     console.log(`\n📢 [DEV MODE] Announcement email to ${emails.length} users\nTitle: ${title}\n`);

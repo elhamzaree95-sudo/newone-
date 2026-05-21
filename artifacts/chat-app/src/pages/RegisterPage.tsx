@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Loader2, Zap } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { FeedbackButton } from "@/components/FeedbackModal";
 
 const registerSchema = z.object({
   email: z.string().email("Enter a valid email"),
@@ -146,6 +147,10 @@ export default function RegisterPage() {
           <Link href="/login">
             <span className="text-primary hover:underline cursor-pointer font-medium">Sign in</span>
           </Link>
+        </p>
+        <p className="text-center text-sm text-muted-foreground mt-2">
+          Having trouble?{" "}
+          <FeedbackButton variant="link" />
         </p>
       </div>
     </div>
