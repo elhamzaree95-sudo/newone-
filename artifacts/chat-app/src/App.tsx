@@ -4,6 +4,9 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { SocketProvider } from "@/contexts/SocketContext";
+import { CallProvider } from "@/contexts/CallContext";
+import { IncomingCallModal } from "@/components/IncomingCallModal";
+import { ActiveCallScreen } from "@/components/ActiveCallScreen";
 import NotFound from "@/pages/not-found";
 import LoginPage from "@/pages/LoginPage";
 import RegisterPage from "@/pages/RegisterPage";
@@ -92,7 +95,11 @@ function Router() {
 function AppInner() {
   return (
     <SocketProvider>
-      <Router />
+      <CallProvider>
+        <ActiveCallScreen />
+        <IncomingCallModal />
+        <Router />
+      </CallProvider>
     </SocketProvider>
   );
 }

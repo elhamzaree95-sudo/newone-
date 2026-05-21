@@ -3,7 +3,7 @@ import { Server as SocketIOServer } from "socket.io";
 import app from "./app";
 import { logger } from "./lib/logger";
 import { verifyToken } from "./lib/auth";
-import { db, usersTable, groupMembersTable, groupsTable, statusesTable } from "@workspace/db";
+import { db, usersTable, groupMembersTable, groupsTable, statusesTable, callsTable } from "@workspace/db";
 import { eq, lt } from "drizzle-orm";
 
 const rawPort = process.env["PORT"];
@@ -38,6 +38,14 @@ app.set("io", io);
 
 // Track connected users: userId -> Set of socket IDs
 const userSockets = new Map<number, Set<string>>();
+
+// Track active calls: callId -> metadata
+const activeCalls = new Map<string, {
+  callerId: number;
+  receiverId: number;
+  type: string;
+  startedAt: Date | null;
+}>();
 
 io.on("connection", (socket) => {
   let authenticatedUserId: number | null = null;
@@ -96,6 +104,94 @@ io.on("connection", (socket) => {
       userId: authenticatedUserId,
       isTyping: false,
     });
+  });
+
+  // ── Call signaling ──────────────────────────────────────────────────────
+  socket.on("call:initiate", async (data: {
+    to: number; callId: string; type: string;
+    offer: object; callerInfo: { userId: number; displayName: string; avatarUrl?: string | null };
+  }) => {
+    if (!authenticatedUserId) return;
+    activeCalls.set(data.callId, {
+      callerId: authenticatedUserId,
+      receiverId: data.to,
+      type: data.type,
+      startedAt: null,
+    });
+    try {
+      await db.insert(callsTable).values({
+        callId: data.callId,
+        callerId: authenticatedUserId,
+        receiverId: data.to,
+        type: data.type,
+        status: "missed",
+      }).onConflictDoNothing();
+    } catch {}
+    io.to(`user:${data.to}`).emit("call:incoming", {
+      callId: data.callId,
+      from: authenticatedUserId,
+      type: data.type,
+      offer: data.offer,
+      callerInfo: data.callerInfo,
+    });
+  });
+
+  socket.on("call:accept", async (data: { to: number; callId: string; answer: object }) => {
+    if (!authenticatedUserId) return;
+    const call = activeCalls.get(data.callId);
+    if (call) {
+      call.startedAt = new Date();
+      try {
+        await db.update(callsTable).set({ status: "ongoing", startedAt: new Date() })
+          .where(eq(callsTable.callId, data.callId));
+      } catch {}
+    }
+    io.to(`user:${data.to}`).emit("call:accepted", {
+      callId: data.callId,
+      answer: data.answer,
+    });
+  });
+
+  socket.on("call:reject", async (data: { to: number; callId: string }) => {
+    if (!authenticatedUserId) return;
+    try {
+      await db.update(callsTable).set({ status: "rejected", endedAt: new Date() })
+        .where(eq(callsTable.callId, data.callId));
+    } catch {}
+    activeCalls.delete(data.callId);
+    io.to(`user:${data.to}`).emit("call:rejected", { callId: data.callId });
+  });
+
+  socket.on("call:end", async (data: { to: number; callId: string }) => {
+    if (!authenticatedUserId) return;
+    const call = activeCalls.get(data.callId);
+    const endedAt = new Date();
+    const duration = call?.startedAt ? Math.floor((endedAt.getTime() - call.startedAt.getTime()) / 1000) : 0;
+    const status = call?.startedAt ? "completed" : "missed";
+    try {
+      await db.update(callsTable).set({ status, endedAt, duration })
+        .where(eq(callsTable.callId, data.callId));
+    } catch {}
+    activeCalls.delete(data.callId);
+    io.to(`user:${data.to}`).emit("call:ended", { callId: data.callId });
+  });
+
+  socket.on("call:ice", (data: { to: number; callId: string; candidate: object }) => {
+    if (!authenticatedUserId) return;
+    io.to(`user:${data.to}`).emit("call:ice", {
+      callId: data.callId,
+      candidate: data.candidate,
+    });
+  });
+
+  socket.on("call:busy", async (data: { to: number; callId: string }) => {
+    if (!authenticatedUserId) return;
+    try {
+      await db.update(callsTable).set({ status: "missed", endedAt: new Date() })
+        .where(eq(callsTable.callId, data.callId));
+    } catch {}
+    activeCalls.delete(data.callId);
+    io.to(`user:${data.to}`).emit("call:busy", { callId: data.callId });
   });
 
   socket.on("disconnect", async () => {

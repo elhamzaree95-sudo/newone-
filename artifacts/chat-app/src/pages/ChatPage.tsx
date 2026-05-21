@@ -22,7 +22,9 @@ import {
   Send, Check, CheckCheck, Edit2, Trash2, X, Loader2,
   Paperclip, Image, Video, Music, FileText, MapPin, Mic,
   MicOff, Reply, Download, Play, Pause, Smile,
+  Phone, VideoIcon,
 } from "lucide-react";
+import { useCall } from "@/contexts/CallContext";
 import { format, isToday, isYesterday, formatDistanceToNow } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useFileUpload } from "@/hooks/use-file-upload";
@@ -816,6 +818,17 @@ export default function ChatPage() {
   const friendTyping = typingUsers.has(friendId);
   const friend = conversation?.user;
   const busy = isUploading || sendMessage.isPending;
+  const { initiateCall, callState } = useCall();
+  const isInCall = callState.status !== "idle";
+
+  const handleVoiceCall = () => {
+    if (!friend || isInCall) return;
+    initiateCall(friendId, { userId: friendId, displayName: friend.displayName, avatarUrl: friend.avatarUrl }, "voice");
+  };
+  const handleVideoCall = () => {
+    if (!friend || isInCall) return;
+    initiateCall(friendId, { userId: friendId, displayName: friend.displayName, avatarUrl: friend.avatarUrl }, "video");
+  };
 
   return (
     <AppLayout
@@ -824,22 +837,40 @@ export default function ChatPage() {
       backHref="/"
       headerRight={
         friend ? (
-          <Link href={`/users/${friendId}`}>
-            <div className="flex items-center gap-2.5 cursor-pointer hover:opacity-80 transition-opacity">
-              <UserAvatar displayName={friend.displayName} avatarUrl={friend.avatarUrl} isOnline={friend.isOnline} size="sm" />
-              <div className="hidden sm:block">
-                <p className="text-[11px] text-muted-foreground leading-tight">
-                  {friendTyping
-                    ? <span className="text-primary font-medium animate-pulse">Typing...</span>
-                    : friend.isOnline
-                    ? <span className="text-emerald-400 font-medium">Online</span>
-                    : (friend as any).lastSeen
-                    ? <span>Last seen {formatDistanceToNow(new Date((friend as any).lastSeen), { addSuffix: true })}</span>
-                    : <span>Offline</span>}
-                </p>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={handleVoiceCall}
+              disabled={isInCall}
+              className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-muted transition-colors disabled:opacity-40"
+              title="Voice call"
+            >
+              <Phone className="w-4 h-4 text-foreground" />
+            </button>
+            <button
+              onClick={handleVideoCall}
+              disabled={isInCall}
+              className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-muted transition-colors disabled:opacity-40 mr-1"
+              title="Video call"
+            >
+              <VideoIcon className="w-4 h-4 text-foreground" />
+            </button>
+            <Link href={`/users/${friendId}`}>
+              <div className="flex items-center gap-2.5 cursor-pointer hover:opacity-80 transition-opacity">
+                <UserAvatar displayName={friend.displayName} avatarUrl={friend.avatarUrl} isOnline={friend.isOnline} size="sm" />
+                <div className="hidden sm:block">
+                  <p className="text-[11px] text-muted-foreground leading-tight">
+                    {friendTyping
+                      ? <span className="text-primary font-medium animate-pulse">Typing...</span>
+                      : friend.isOnline
+                      ? <span className="text-emerald-400 font-medium">Online</span>
+                      : (friend as any).lastSeen
+                      ? <span>Last seen {formatDistanceToNow(new Date((friend as any).lastSeen), { addSuffix: true })}</span>
+                      : <span>Offline</span>}
+                  </p>
+                </div>
               </div>
-            </div>
-          </Link>
+            </Link>
+          </div>
         ) : undefined
       }
     >

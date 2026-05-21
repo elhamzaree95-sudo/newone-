@@ -9,3 +9,4 @@ export * from "./announcements";
 export * from "./loginHistory";
 export * from "./adminLogs";
 export * from "./statuses";
+export * from "./calls";

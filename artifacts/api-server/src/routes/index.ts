@@ -10,6 +10,7 @@ import groupsRouter from "./groups";
 import adminRouter from "./admin";
 import statusesRouter from "./statuses";
 import feedbackRouter from "./feedback";
+import callsRouter from "./calls";
 
 const router: IRouter = Router();
 
@@ -24,5 +25,6 @@ router.use(groupsRouter);
 router.use(statusesRouter);
 router.use(adminRouter);
 router.use(feedbackRouter);
+router.use(callsRouter);
 
 export default router;
