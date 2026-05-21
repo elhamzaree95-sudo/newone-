@@ -26,6 +26,11 @@ const io = new SocketIOServer(httpServer, {
     methods: ["GET", "POST"],
   },
   path: "/socket.io",
+  pingInterval: 10000,
+  pingTimeout: 30000,
+  connectTimeout: 30000,
+  transports: ["polling", "websocket"],
+  allowUpgrades: true,
 });
 
 // Make io accessible to route handlers

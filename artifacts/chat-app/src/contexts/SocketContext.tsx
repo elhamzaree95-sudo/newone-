@@ -28,17 +28,26 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     const newSocket = io(API_URL ?? "", {
       path: "/socket.io",
       auth: { token },
-      transports: ["websocket", "polling"],
+      transports: ["polling", "websocket"],
       reconnection: true,
       reconnectionAttempts: Infinity,
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 5000,
-      timeout: 10000,
+      reconnectionDelay: 500,
+      reconnectionDelayMax: 2000,
+      timeout: 20000,
+      upgrade: true,
+      rememberUpgrade: false,
     });
+
+    let wasConnected = false;
 
     newSocket.on("connect", () => {
       setIsConnected(true);
       newSocket.emit("authenticate", token);
+      if (wasConnected) {
+        queryClient.invalidateQueries({ queryKey: ["/api/messages"] });
+        queryClient.invalidateQueries({ queryKey: getListConversationsQueryKey() });
+      }
+      wasConnected = true;
     });
 
     newSocket.on("disconnect", () => {

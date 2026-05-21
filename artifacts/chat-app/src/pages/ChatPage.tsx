@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import {
   Send, Check, CheckCheck, Edit2, Trash2, X, Loader2,
   Paperclip, Image, Video, Music, FileText, MapPin, Mic,
-  MicOff, Reply, Download, Play, Pause, Smile, WifiOff,
+  MicOff, Reply, Download, Play, Pause, Smile,
 } from "lucide-react";
 import { format, isToday, isYesterday } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
@@ -838,14 +838,6 @@ export default function ChatPage() {
       }
     >
       <div className="flex flex-col h-full overflow-hidden" onClick={() => { setShowAttachMenu(false); setShowStickerPanel(false); setShowReactionPicker(null); }}>
-
-        {/* Connection status banner */}
-        {!isConnected && (
-          <div className="flex items-center justify-center gap-1.5 px-4 py-1.5 bg-amber-500/10 border-b border-amber-500/20">
-            <WifiOff className="w-3 h-3 text-amber-500" />
-            <span className="text-xs text-amber-500 font-medium">Reconnecting...</span>
-          </div>
-        )}
 
         {/* Messages area */}
         <div ref={messagesAreaRef} className="flex-1 overflow-y-auto px-3 sm:px-4 py-4 space-y-0.5">
