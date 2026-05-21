@@ -85,6 +85,14 @@ io.on("connection", (socket) => {
     });
   });
 
+  socket.on("stop_typing", (data: { toUserId: number }) => {
+    if (!authenticatedUserId) return;
+    io.to(`user:${data.toUserId}`).emit("typing", {
+      userId: authenticatedUserId,
+      isTyping: false,
+    });
+  });
+
   socket.on("disconnect", async () => {
     if (!authenticatedUserId) return;
 

@@ -20,6 +20,7 @@ export const messagesTable = pgTable("messages", {
   locationName: text("location_name"),
   replyToMessageId: integer("reply_to_message_id"),
   isRead: boolean("is_read").notNull().default(false),
+  isDelivered: boolean("is_delivered").notNull().default(false),
   isEdited: boolean("is_edited").notNull().default(false),
   deletedForSender: boolean("deleted_for_sender").notNull().default(false),
   deletedForReceiver: boolean("deleted_for_receiver").notNull().default(false),
@@ -27,4 +28,17 @@ export const messagesTable = pgTable("messages", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });
 
+export const messageReactionsTable = pgTable("message_reactions", {
+  id: serial("id").primaryKey(),
+  messageId: integer("message_id")
+    .notNull()
+    .references(() => messagesTable.id, { onDelete: "cascade" }),
+  userId: integer("user_id")
+    .notNull()
+    .references(() => usersTable.id, { onDelete: "cascade" }),
+  emoji: text("emoji").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type Message = typeof messagesTable.$inferSelect;
+export type MessageReaction = typeof messageReactionsTable.$inferSelect;

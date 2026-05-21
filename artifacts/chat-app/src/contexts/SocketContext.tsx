@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, useRef, ReactNode } from "react";
 import { io, Socket } from "socket.io-client";
 import { useAuth } from "./AuthContext";
 import { Message, ConversationSummary } from "@workspace/api-client-react";
@@ -19,6 +19,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   const [isConnected, setIsConnected] = useState(false);
   const [typingUsers, setTypingUsers] = useState<Set<number>>(new Set());
   const queryClient = useQueryClient();
+  const typingTimeouts = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
 
   useEffect(() => {
     if (!token || !user) return;
@@ -31,6 +32,8 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       reconnection: true,
       reconnectionAttempts: Infinity,
       reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+      timeout: 10000,
     });
 
     newSocket.on("connect", () => {
@@ -42,18 +45,15 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       setIsConnected(false);
     });
 
-    // DM messages — also update conversation list
     newSocket.on("new_message", ({ message }: { message: Message }) => {
       const friendId = message.senderId === user.id ? message.receiverId : message.senderId;
 
-      // Update messages cache (ChatPage also has a direct listener for dedup)
       queryClient.setQueryData(getGetMessagesQueryKey(friendId), (oldData: Message[] | undefined) => {
         if (!oldData) return [message];
         if (oldData.find(m => m.id === message.id)) return oldData;
         return [...oldData, message];
       });
 
-      // Update conversation list cache
       queryClient.setQueryData(getListConversationsQueryKey(), (oldData: ConversationSummary[] | undefined) => {
         if (!oldData) {
           queryClient.invalidateQueries({ queryKey: getListConversationsQueryKey() });
@@ -88,6 +88,15 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       });
     });
 
+    newSocket.on("message_delivered", ({ friendId }: { friendId: number }) => {
+      queryClient.setQueryData(getGetMessagesQueryKey(friendId), (oldData: Message[] | undefined) => {
+        if (!oldData) return oldData;
+        return oldData.map(m =>
+          m.senderId === user.id && !m.isRead ? { ...m, isDelivered: true } : m,
+        );
+      });
+    });
+
     newSocket.on("message_edited", ({ message }: { message: Message }) => {
       const friendId = message.senderId === user.id ? message.receiverId : message.senderId;
       queryClient.setQueryData(getGetMessagesQueryKey(friendId), (oldData: Message[] | undefined) => {
@@ -107,8 +116,20 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     newSocket.on("typing", ({ userId, isTyping }: { userId: number; isTyping: boolean }) => {
       setTypingUsers(prev => {
         const next = new Set(prev);
-        if (isTyping) next.add(userId);
-        else next.delete(userId);
+        if (isTyping) {
+          next.add(userId);
+          if (typingTimeouts.current.has(userId)) clearTimeout(typingTimeouts.current.get(userId)!);
+          typingTimeouts.current.set(userId, setTimeout(() => {
+            setTypingUsers(p => { const n = new Set(p); n.delete(userId); return n; });
+            typingTimeouts.current.delete(userId);
+          }, 4000));
+        } else {
+          next.delete(userId);
+          if (typingTimeouts.current.has(userId)) {
+            clearTimeout(typingTimeouts.current.get(userId)!);
+            typingTimeouts.current.delete(userId);
+          }
+        }
         return next;
       });
     });
@@ -123,7 +144,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     newSocket.on("user_offline", ({ userId }: { userId: number }) => {
       queryClient.setQueryData(getListFriendsQueryKey(), (old: any) => {
         if (!old) return old;
-        return old.map((f: any) => f.user?.id === userId ? { ...f, user: { ...f.user, isOnline: false } } : f);
+        return old.map((f: any) => f.user?.id === userId ? { ...f, user: { ...f.user, isOnline: false, lastSeen: new Date().toISOString() } } : f);
       });
     });
 
@@ -131,6 +152,8 @@ export function SocketProvider({ children }: { children: ReactNode }) {
 
     return () => {
       newSocket.disconnect();
+      typingTimeouts.current.forEach(t => clearTimeout(t));
+      typingTimeouts.current.clear();
     };
   }, [token, user?.id, queryClient]);
 

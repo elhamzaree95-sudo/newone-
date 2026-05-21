@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { db, usersTable, messagesTable } from "@workspace/db";
-import { eq, and, or, lt, desc } from "drizzle-orm";
+import { db, usersTable, messagesTable, messageReactionsTable } from "@workspace/db";
+import { eq, and, or, lt, desc, inArray } from "drizzle-orm";
 import { requireAuth, type AuthRequest } from "../lib/auth";
 import {
   GetMessagesParams,
@@ -34,7 +34,13 @@ const SendMessageBodyExtended = z.object({
   replyToMessageId: z.number().int().nullable().optional(),
 });
 
-function formatMessage(msg: typeof messagesTable.$inferSelect, replyMsg?: typeof messagesTable.$inferSelect | null) {
+export type ReactionMap = Record<string, { count: number; userIds: number[] }>;
+
+function formatMessage(
+  msg: typeof messagesTable.$inferSelect,
+  replyMsg?: typeof messagesTable.$inferSelect | null,
+  reactions: ReactionMap = {},
+) {
   return {
     id: msg.id,
     senderId: msg.senderId,
@@ -57,9 +63,11 @@ function formatMessage(msg: typeof messagesTable.$inferSelect, replyMsg?: typeof
       fileName: replyMsg.fileName ?? null,
     } : null,
     isRead: msg.isRead,
+    isDelivered: msg.isDelivered,
     isEdited: msg.isEdited,
     deletedForSender: msg.deletedForSender,
     deletedForReceiver: msg.deletedForReceiver,
+    reactions,
     createdAt: msg.createdAt.toISOString(),
     updatedAt: msg.updatedAt.toISOString(),
   };
@@ -69,6 +77,19 @@ async function getReplyMessage(replyToMessageId: number | null | undefined) {
   if (!replyToMessageId) return null;
   const [replyMsg] = await db.select().from(messagesTable).where(eq(messagesTable.id, replyToMessageId)).limit(1);
   return replyMsg ?? null;
+}
+
+async function buildReactionMap(messageIds: number[]): Promise<Record<number, ReactionMap>> {
+  if (messageIds.length === 0) return {};
+  const raw = await db.select().from(messageReactionsTable).where(inArray(messageReactionsTable.messageId, messageIds));
+  const result: Record<number, ReactionMap> = {};
+  for (const r of raw) {
+    if (!result[r.messageId]) result[r.messageId] = {};
+    if (!result[r.messageId][r.emoji]) result[r.messageId][r.emoji] = { count: 0, userIds: [] };
+    result[r.messageId][r.emoji].count++;
+    result[r.messageId][r.emoji].userIds.push(r.userId);
+  }
+  return result;
 }
 
 // GET /messages/:friendId
@@ -123,12 +144,28 @@ router.get("/messages/:friendId", requireAuth, async (req: AuthRequest, res): Pr
     })
     .reverse();
 
+  // Batch-fetch reactions and reply messages
+  const messageIds = filtered.map((m) => m.id);
+  const reactionMap = await buildReactionMap(messageIds);
+
   const result = await Promise.all(
     filtered.map(async (msg) => {
       const replyMsg = await getReplyMessage(msg.replyToMessageId);
-      return formatMessage(msg, replyMsg);
+      return formatMessage(msg, replyMsg, reactionMap[msg.id] ?? {});
     }),
   );
+
+  // Mark as delivered for messages sent by friend
+  const undeliveredIds = filtered
+    .filter((m) => m.senderId === params.data.friendId && !m.isDelivered)
+    .map((m) => m.id);
+  if (undeliveredIds.length > 0) {
+    await db.update(messagesTable).set({ isDelivered: true }).where(inArray(messagesTable.id, undeliveredIds));
+    const io = req.app.get("io");
+    if (io) {
+      io.to(`user:${params.data.friendId}`).emit("message_delivered", { friendId: userId });
+    }
+  }
 
   res.json(result);
 });
@@ -151,7 +188,6 @@ router.post("/messages/:friendId", requireAuth, async (req: AuthRequest, res): P
 
   const { messageType, content, fileUrl, fileName, fileMimeType, fileSize, locationLat, locationLng, locationName, replyToMessageId } = body.data;
 
-  // Validate content for each type
   if (messageType === "text" && !content.trim()) {
     res.status(400).json({ error: "Text messages require content" });
     return;
@@ -177,7 +213,6 @@ router.post("/messages/:friendId", requireAuth, async (req: AuthRequest, res): P
     return;
   }
 
-  // Validate reply target if present
   if (replyToMessageId) {
     const [replyTarget] = await db.select().from(messagesTable).where(eq(messagesTable.id, replyToMessageId)).limit(1);
     if (!replyTarget) {
@@ -205,7 +240,7 @@ router.post("/messages/:friendId", requireAuth, async (req: AuthRequest, res): P
     .returning();
 
   const replyMsg = await getReplyMessage(message.replyToMessageId);
-  const formatted = formatMessage(message, replyMsg);
+  const formatted = formatMessage(message, replyMsg, {});
 
   const io = req.app.get("io");
   if (io) {
@@ -228,7 +263,7 @@ router.post("/messages/:friendId/read", requireAuth, async (req: AuthRequest, re
 
   await db
     .update(messagesTable)
-    .set({ isRead: true })
+    .set({ isRead: true, isDelivered: true })
     .where(
       and(
         eq(messagesTable.senderId, params.data.friendId),
@@ -289,7 +324,8 @@ router.patch("/messages/single/:messageId", requireAuth, async (req: AuthRequest
     .returning();
 
   const replyMsg = await getReplyMessage(updated.replyToMessageId);
-  const formatted = formatMessage(updated, replyMsg);
+  const reactionMap = await buildReactionMap([updated.id]);
+  const formatted = formatMessage(updated, replyMsg, reactionMap[updated.id] ?? {});
 
   const io = req.app.get("io");
   if (io) {
@@ -356,6 +392,60 @@ router.delete("/messages/single/:messageId", requireAuth, async (req: AuthReques
   }
 
   res.json({ success: true, message: "Message deleted" });
+});
+
+// POST /messages/:messageId/react
+router.post("/messages/:messageId/react", requireAuth, async (req: AuthRequest, res): Promise<void> => {
+  const userId = req.userId!;
+  const messageId = parseIntParam(req.params.messageId);
+  const { emoji } = req.body;
+
+  if (!emoji || typeof emoji !== "string" || emoji.trim().length === 0) {
+    res.status(400).json({ error: "emoji is required" });
+    return;
+  }
+
+  const [message] = await db.select().from(messagesTable).where(eq(messagesTable.id, messageId)).limit(1);
+  if (!message) {
+    res.status(404).json({ error: "Message not found" });
+    return;
+  }
+
+  // Only participants can react
+  if (message.senderId !== userId && message.receiverId !== userId) {
+    res.status(403).json({ error: "Cannot react to this message" });
+    return;
+  }
+
+  // Toggle: remove if exists, add if not
+  const [existing] = await db
+    .select()
+    .from(messageReactionsTable)
+    .where(
+      and(
+        eq(messageReactionsTable.messageId, messageId),
+        eq(messageReactionsTable.userId, userId),
+        eq(messageReactionsTable.emoji, emoji.trim()),
+      ),
+    )
+    .limit(1);
+
+  if (existing) {
+    await db.delete(messageReactionsTable).where(eq(messageReactionsTable.id, existing.id));
+  } else {
+    await db.insert(messageReactionsTable).values({ messageId, userId, emoji: emoji.trim() });
+  }
+
+  const reactionMap = await buildReactionMap([messageId]);
+  const reactions = reactionMap[messageId] ?? {};
+
+  const io = req.app.get("io");
+  if (io) {
+    io.to(`user:${message.senderId}`).emit("message_reaction", { messageId, reactions });
+    io.to(`user:${message.receiverId}`).emit("message_reaction", { messageId, reactions });
+  }
+
+  res.json({ reactions });
 });
 
 export default router;
