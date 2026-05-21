@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, useRef, ReactNode } from "react";
 import { io, Socket } from "socket.io-client";
 import { useAuth } from "./AuthContext";
-import { Message, ConversationSummary } from "@workspace/api-client-react";
+import { Message, ConversationSummary, ConversationDetail } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetMessagesQueryKey, getListConversationsQueryKey, getListFriendsQueryKey } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
@@ -176,6 +176,10 @@ export function SocketProvider({ children }: { children: ReactNode }) {
             : conv,
         );
       });
+      queryClient.setQueryData(["getConversation", userId], (old: ConversationDetail | undefined) => {
+        if (!old) return old;
+        return { ...old, user: { ...old.user, isOnline: true } };
+      });
     });
 
     newSocket.on("user_offline", ({ userId }: { userId: number }) => {
@@ -191,6 +195,10 @@ export function SocketProvider({ children }: { children: ReactNode }) {
             ? { ...conv, user: { ...conv.user, isOnline: false, lastSeen } }
             : conv,
         );
+      });
+      queryClient.setQueryData(["getConversation", userId], (old: ConversationDetail | undefined) => {
+        if (!old) return old;
+        return { ...old, user: { ...old.user, isOnline: false, lastSeen } };
       });
     });
 

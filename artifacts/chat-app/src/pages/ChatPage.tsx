@@ -23,7 +23,7 @@ import {
   Paperclip, Image, Video, Music, FileText, MapPin, Mic,
   MicOff, Reply, Download, Play, Pause, Smile,
 } from "lucide-react";
-import { format, isToday, isYesterday } from "date-fns";
+import { format, isToday, isYesterday, formatDistanceToNow } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { useFileUpload } from "@/hooks/use-file-upload";
 
@@ -538,6 +538,12 @@ export default function ChatPage() {
 
   const { isRecording, duration, start: startRecording, stop: stopRecording, cancel: cancelRecording } = useVoiceRecorder();
 
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setTick(t => t + 1), 60_000);
+    return () => clearInterval(id);
+  }, []);
+
   const { data: conversation, isError: convError } = useGetConversation(friendId, {
     query: { enabled: !!friendId, queryKey: ["getConversation", friendId] },
   });
@@ -828,8 +834,8 @@ export default function ChatPage() {
                     : friend.isOnline
                     ? <span className="text-emerald-400 font-medium">Online</span>
                     : (friend as any).lastSeen
-                    ? `Last seen ${format(new Date((friend as any).lastSeen), "HH:mm")}`
-                    : "Offline"}
+                    ? <span>Last seen {formatDistanceToNow(new Date((friend as any).lastSeen), { addSuffix: true })}</span>
+                    : <span>Offline</span>}
                 </p>
               </div>
             </div>
