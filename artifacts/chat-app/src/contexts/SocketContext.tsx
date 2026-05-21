@@ -4,6 +4,7 @@ import { useAuth } from "./AuthContext";
 import { Message, ConversationSummary } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetMessagesQueryKey, getListConversationsQueryKey, getListFriendsQueryKey } from "@workspace/api-client-react";
+import { useToast } from "@/hooks/use-toast";
 
 interface SocketContextType {
   socket: Socket | null;
@@ -20,6 +21,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   const [typingUsers, setTypingUsers] = useState<Set<number>>(new Set());
   const queryClient = useQueryClient();
   const typingTimeouts = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
+  const { toast } = useToast();
 
   useEffect(() => {
     if (!token || !user) return;
@@ -88,6 +90,24 @@ export function SocketProvider({ children }: { children: ReactNode }) {
         });
         return updated;
       });
+
+      if (message.senderId !== user.id) {
+        const currentPath = window.location.pathname;
+        const isViewingChat = currentPath.endsWith(`/chat/${friendId}`);
+        if (!isViewingChat) {
+          const conversations = queryClient.getQueryData(getListConversationsQueryKey()) as ConversationSummary[] | undefined;
+          const conv = conversations?.find(c => c.friendId === friendId);
+          const senderName = conv?.user?.displayName ?? "New message";
+          const preview = message.content
+            ? message.content.length > 60 ? message.content.slice(0, 60) + "…" : message.content
+            : `Sent a ${message.messageType}`;
+          toast({
+            title: senderName,
+            description: preview,
+            duration: 4000,
+          });
+        }
+      }
     });
 
     newSocket.on("message_read", ({ friendId }: { friendId: number }) => {
@@ -148,12 +168,29 @@ export function SocketProvider({ children }: { children: ReactNode }) {
         if (!old) return old;
         return old.map((f: any) => f.user?.id === userId ? { ...f, user: { ...f.user, isOnline: true } } : f);
       });
+      queryClient.setQueryData(getListConversationsQueryKey(), (old: ConversationSummary[] | undefined) => {
+        if (!old) return old;
+        return old.map(conv =>
+          conv.friendId === userId
+            ? { ...conv, user: { ...conv.user, isOnline: true } }
+            : conv,
+        );
+      });
     });
 
     newSocket.on("user_offline", ({ userId }: { userId: number }) => {
+      const lastSeen = new Date().toISOString();
       queryClient.setQueryData(getListFriendsQueryKey(), (old: any) => {
         if (!old) return old;
-        return old.map((f: any) => f.user?.id === userId ? { ...f, user: { ...f.user, isOnline: false, lastSeen: new Date().toISOString() } } : f);
+        return old.map((f: any) => f.user?.id === userId ? { ...f, user: { ...f.user, isOnline: false, lastSeen } } : f);
+      });
+      queryClient.setQueryData(getListConversationsQueryKey(), (old: ConversationSummary[] | undefined) => {
+        if (!old) return old;
+        return old.map(conv =>
+          conv.friendId === userId
+            ? { ...conv, user: { ...conv.user, isOnline: false, lastSeen } }
+            : conv,
+        );
       });
     });
 
@@ -164,7 +201,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       typingTimeouts.current.forEach(t => clearTimeout(t));
       typingTimeouts.current.clear();
     };
-  }, [token, user?.id, queryClient]);
+  }, [token, user?.id, queryClient, toast]);
 
   return (
     <SocketContext.Provider value={{ socket, isConnected, typingUsers }}>
