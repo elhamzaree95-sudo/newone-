@@ -3,6 +3,7 @@ import {
 } from "react";
 import { useSocket } from "./SocketContext";
 import { useAuth } from "./AuthContext";
+import { useToast } from "@/hooks/use-toast";
 
 export type CallType = "voice" | "video";
 export type CallStatus = "idle" | "outgoing" | "incoming" | "active";
@@ -67,6 +68,7 @@ const CallContext = createContext<CallContextType | undefined>(undefined);
 export function CallProvider({ children }: { children: ReactNode }) {
   const { socket } = useSocket();
   const { user } = useAuth();
+  const { toast } = useToast();
 
   const [callState, setCallState] = useState<CallState>(IDLE);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
@@ -85,6 +87,13 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const ringtoneRef = useRef<{ stop: () => void } | null>(null);
 
   useEffect(() => { callStateRef.current = callState; }, [callState]);
+
+  // Request browser notification permission once on mount
+  useEffect(() => {
+    if ("Notification" in window && Notification.permission === "default") {
+      Notification.requestPermission().catch(() => {});
+    }
+  }, []);
 
   const startRingtone = useCallback((outgoing = false) => {
     try {
@@ -301,9 +310,56 @@ export function CallProvider({ children }: { children: ReactNode }) {
       } catch {}
     };
 
-    const onRejected = () => cleanup();
-    const onEnded = () => cleanup();
-    const onBusy = () => cleanup();
+    const onRejected = () => {
+      const state = callStateRef.current;
+      cleanup();
+      if (state.friendInfo && state.type) {
+        toast({
+          title: "📵 Call declined",
+          description: `${state.friendInfo.displayName} declined your ${state.type} call`,
+          duration: 6000,
+        });
+      }
+    };
+
+    const onEnded = () => {
+      const state = callStateRef.current;
+      const wasMissed = state.status === "incoming";
+      const friendInfo = state.friendInfo;
+      const callType = state.type;
+      cleanup();
+      if (wasMissed && friendInfo && callType) {
+        toast({
+          title: "📞 Missed call",
+          description: `You missed a ${callType} call from ${friendInfo.displayName}`,
+          variant: "destructive",
+          duration: 10000,
+        });
+        // Native OS notification when tab is not focused
+        if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted" && document.hidden) {
+          try {
+            new Notification(`Missed ${callType} call`, {
+              body: `You missed a call from ${friendInfo.displayName}`,
+              icon: "/favicon.ico",
+              tag: "missed-call",
+              requireInteraction: true,
+            });
+          } catch {}
+        }
+      }
+    };
+
+    const onBusy = () => {
+      const state = callStateRef.current;
+      cleanup();
+      if (state.friendInfo) {
+        toast({
+          title: "🔴 User is busy",
+          description: `${state.friendInfo.displayName} is currently in another call`,
+          duration: 6000,
+        });
+      }
+    };
 
     const onIce = async (data: { callId: string; candidate: RTCIceCandidateInit }) => {
       const peer = peerRef.current;
@@ -330,7 +386,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
       socket.off("call:busy", onBusy);
       socket.off("call:ice", onIce);
     };
-  }, [socket, startRingtone, stopRingtone, applyPendingCandidates, cleanup]);
+  }, [socket, startRingtone, stopRingtone, applyPendingCandidates, cleanup, toast]);
 
   return (
     <CallContext.Provider value={{
