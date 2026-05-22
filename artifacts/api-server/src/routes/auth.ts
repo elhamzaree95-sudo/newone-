@@ -1,12 +1,16 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
+import { OAuth2Client } from "google-auth-library";
 import { db, usersTable, loginHistoryTable, groupsTable, groupMembersTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, or } from "drizzle-orm";
 import { signToken, requireAuth, type AuthRequest } from "../lib/auth";
 import { RegisterBody, LoginBody, UpdateProfileBody } from "@workspace/api-zod";
 import { formatUserProfile } from "../lib/userHelpers";
 import { isDisposableEmail } from "../lib/disposableEmails";
 import { sendVerificationEmail } from "../lib/email";
+
+const GOOGLE_CLIENT_ID = process.env.VITE_GOOGLE_CLIENT_ID ?? process.env.GOOGLE_CLIENT_ID ?? "";
+const googleClient = new OAuth2Client(GOOGLE_CLIENT_ID || undefined);
 
 const router = Router();
 
