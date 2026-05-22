@@ -92,6 +92,36 @@ export async function sendFeedbackEmail(
   });
 }
 
+export async function sendPasswordResetEmail(email: string, resetUrl: string, displayName: string): Promise<void> {
+  const subject = `${APP_NAME} — Reset your password`;
+  const html = `
+    <div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;background:#0d0d1a;color:#e2e8f0;border-radius:12px;overflow:hidden;">
+      <div style="background:linear-gradient(135deg,#6366f1,#8b5cf6);padding:32px;text-align:center;">
+        <h1 style="margin:0;font-size:24px;color:#fff;">⚡ ${APP_NAME}</h1>
+      </div>
+      <div style="padding:32px;">
+        <h2 style="color:#e2e8f0;margin-top:0;">Hi ${displayName}, reset your password</h2>
+        <p style="color:#94a3b8;line-height:1.6;">Click the button below to set a new password. This link expires in <strong>1 hour</strong>.</p>
+        <div style="text-align:center;margin:28px 0;">
+          <a href="${resetUrl}" style="display:inline-block;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;text-decoration:none;padding:14px 32px;border-radius:10px;font-weight:600;font-size:16px;">Reset Password</a>
+        </div>
+        <p style="color:#64748b;font-size:13px;">If you didn't request a password reset, you can safely ignore this email. Your password won't change.</p>
+        <p style="color:#475569;font-size:12px;word-break:break-all;">Or copy this link: ${resetUrl}</p>
+      </div>
+    </div>
+  `;
+
+  if (!isEmailConfigured()) {
+    console.log(`\n🔑 [DEV MODE] Password reset email for ${email}\nReset URL: ${resetUrl}\n`);
+    return;
+  }
+
+  const transporter = createTransporter();
+  if (!transporter) return;
+
+  await transporter.sendMail({ from: SMTP_FROM, to: email, subject, html });
+}
+
 export async function sendAnnouncementEmail(emails: string[], title: string, content: string): Promise<void> {
   if (!isEmailConfigured()) {
     console.log(`\n📢 [DEV MODE] Announcement email to ${emails.length} users\nTitle: ${title}\n`);

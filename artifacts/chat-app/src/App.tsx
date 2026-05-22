@@ -10,6 +10,8 @@ import { ActiveCallScreen } from "@/components/ActiveCallScreen";
 import NotFound from "@/pages/not-found";
 import LoginPage from "@/pages/LoginPage";
 import RegisterPage from "@/pages/RegisterPage";
+import ForgotPasswordPage from "@/pages/ForgotPasswordPage";
+import ResetPasswordPage from "@/pages/ResetPasswordPage";
 import OnboardingFlow, { isOnboardingDone } from "@/pages/onboarding/OnboardingFlow";
 import HomePage from "@/pages/HomePage";
 import ChatPage from "@/pages/ChatPage";
@@ -86,6 +88,8 @@ function Router() {
       <Route path="/onboarding" component={OnboardingRoute} />
       <Route path="/login" component={() => <PublicRoute component={LoginPage} />} />
       <Route path="/register" component={() => <PublicRoute component={RegisterPage} />} />
+      <Route path="/forgot-password" component={() => <PublicRoute component={ForgotPasswordPage} />} />
+      <Route path="/reset-password" component={ResetPasswordPage} />
       <Route path="/verify-email" component={VerifyEmailRoute} />
       <Route path="/admin" component={AdminRoute} />
       <Route path="/" component={() => <ProtectedRoute component={HomePage} />} />

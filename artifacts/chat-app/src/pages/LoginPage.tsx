@@ -138,6 +138,11 @@ export default function LoginPage() {
           </Link>
         </p>
         <p className="text-center text-sm text-muted-foreground mt-2">
+          <Link href="/forgot-password">
+            <span className="text-primary hover:underline cursor-pointer font-medium">Forgot password?</span>
+          </Link>
+        </p>
+        <p className="text-center text-sm text-muted-foreground mt-2">
           Having trouble?{" "}
           <FeedbackButton variant="link" />
         </p>

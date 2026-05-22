@@ -1,5 +1,6 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 import { OAuth2Client } from "google-auth-library";
 import { db, usersTable, loginHistoryTable, groupsTable, groupMembersTable } from "@workspace/db";
 import { eq, or } from "drizzle-orm";
@@ -7,7 +8,7 @@ import { signToken, requireAuth, type AuthRequest } from "../lib/auth";
 import { RegisterBody, LoginBody, UpdateProfileBody } from "@workspace/api-zod";
 import { formatUserProfile } from "../lib/userHelpers";
 import { isDisposableEmail } from "../lib/disposableEmails";
-import { sendVerificationEmail } from "../lib/email";
+import { sendVerificationEmail, sendPasswordResetEmail } from "../lib/email";
 
 const GOOGLE_CLIENT_ID = process.env.VITE_GOOGLE_CLIENT_ID ?? process.env.GOOGLE_CLIENT_ID ?? "";
 const googleClient = new OAuth2Client(GOOGLE_CLIENT_ID || undefined);
@@ -266,6 +267,89 @@ router.post("/auth/verify-email", requireAuth, async (req: AuthRequest, res): Pr
   });
 
   res.json({ token: newToken, user: formatUserProfile(updated) });
+});
+
+// POST /auth/forgot-password
+const forgotPasswordAttemptMap = new Map<string, { count: number; resetAt: number }>();
+
+router.post("/auth/forgot-password", async (req, res): Promise<void> => {
+  const { email } = req.body;
+  if (!email || typeof email !== "string") {
+    res.status(400).json({ error: "Email is required" });
+    return;
+  }
+
+  // Rate limit: 3 requests per 15 min per IP
+  const ip = req.ip ?? "unknown";
+  const now = Date.now();
+  const attempt = forgotPasswordAttemptMap.get(ip) ?? { count: 0, resetAt: now + 15 * 60 * 1000 };
+  if (now > attempt.resetAt) { attempt.count = 0; attempt.resetAt = now + 15 * 60 * 1000; }
+  if (attempt.count >= 3) {
+    res.status(429).json({ error: "Too many requests. Please wait 15 minutes." });
+    return;
+  }
+  attempt.count++;
+  forgotPasswordAttemptMap.set(ip, attempt);
+
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.email, email.trim().toLowerCase())).limit(1);
+
+  // Always respond the same to prevent user enumeration
+  if (!user || !user.passwordHash) {
+    res.json({ message: "If that email is registered, you'll receive a reset link shortly." });
+    return;
+  }
+
+  const rawToken = crypto.randomBytes(32).toString("hex");
+  const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+  const expires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+
+  await db.update(usersTable)
+    .set({ passwordResetToken: tokenHash, passwordResetExpires: expires })
+    .where(eq(usersTable.id, user.id));
+
+  const appUrl = process.env.APP_URL ?? `${req.protocol}://${req.get("host")}`;
+  const resetUrl = `${appUrl}/reset-password?token=${rawToken}`;
+
+  await sendPasswordResetEmail(user.email, resetUrl, user.displayName).catch((err) => {
+    console.error("Failed to send password reset email:", err.message);
+  });
+
+  res.json({ message: "If that email is registered, you'll receive a reset link shortly." });
+});
+
+// POST /auth/reset-password
+router.post("/auth/reset-password", async (req, res): Promise<void> => {
+  const { token, password } = req.body;
+  if (!token || typeof token !== "string") {
+    res.status(400).json({ error: "Reset token is required" });
+    return;
+  }
+  if (!password || typeof password !== "string" || password.length < 8) {
+    res.status(400).json({ error: "Password must be at least 8 characters" });
+    return;
+  }
+
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.passwordResetToken, tokenHash)).limit(1);
+
+  if (!user) {
+    res.status(400).json({ error: "Invalid or expired reset link. Please request a new one." });
+    return;
+  }
+
+  if (!user.passwordResetExpires || user.passwordResetExpires < new Date()) {
+    res.status(400).json({ error: "This reset link has expired. Please request a new one." });
+    return;
+  }
+
+  const passwordHash = await bcrypt.hash(password, 12);
+
+  await db.update(usersTable)
+    .set({ passwordHash, passwordResetToken: null, passwordResetExpires: null, forceLogoutAt: new Date() })
+    .where(eq(usersTable.id, user.id));
+
+  res.json({ message: "Password updated successfully. You can now log in." });
 });
 
 // POST /auth/resend-verification
