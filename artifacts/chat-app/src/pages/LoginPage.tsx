@@ -14,8 +14,7 @@ import { FeedbackButton } from "@/components/FeedbackModal";
 const loginSchema = z.object({
   email: z
     .string()
-    .email("Enter a valid email")
-    .refine((e) => e.toLowerCase().endsWith("@gmail.com"), "Only Gmail addresses (@gmail.com) are supported"),
+    .email("Enter a valid email"),
   password: z.string().min(1, "Password is required"),
 });
 

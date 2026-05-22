@@ -14,8 +14,7 @@ import { FeedbackButton } from "@/components/FeedbackModal";
 const registerSchema = z.object({
   email: z
     .string()
-    .email("Enter a valid email")
-    .refine((e) => e.toLowerCase().endsWith("@gmail.com"), "Only Gmail addresses (@gmail.com) are supported"),
+    .email("Enter a valid email"),
   username: z.string().min(3, "At least 3 characters").max(30, "Max 30 characters").regex(/^[a-zA-Z0-9_]+$/, "Letters, numbers, underscores only"),
   displayName: z.string().min(1, "Display name is required").max(50),
   password: z.string().min(8, "At least 8 characters"),

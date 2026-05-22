@@ -1,17 +1,9 @@
 import { useState, useEffect, useRef } from "react";
 import { useLocation } from "wouter";
-import { z } from "zod";
-import { Zap, MessageCircle, Shield, Zap as FastIcon, Lock, Globe, ChevronRight, Mail } from "lucide-react";
+import { Zap, MessageCircle, Shield, Zap as FastIcon, Lock, Globe, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 
 const ONBOARDING_KEY = "elhamchat_onboarding_done";
-const EMAIL_KEY = "elhamchat_onboarding_email";
-
-const gmailSchema = z.string().email("Enter a valid email").refine(
-  (e) => e.toLowerCase().endsWith("@gmail.com"),
-  "Only Gmail addresses (@gmail.com) are supported"
-);
 
 function SplashScreen({ onNext }: { onNext: () => void }) {
   useEffect(() => {
@@ -36,7 +28,6 @@ function SplashScreen({ onNext }: { onNext: () => void }) {
       </div>
       <div className="flex gap-1.5 mt-8">
         <div className="w-6 h-1.5 bg-primary rounded-full" />
-        <div className="w-1.5 h-1.5 bg-muted-foreground/30 rounded-full" />
         <div className="w-1.5 h-1.5 bg-muted-foreground/30 rounded-full" />
         <div className="w-1.5 h-1.5 bg-muted-foreground/30 rounded-full" />
       </div>
@@ -79,7 +70,6 @@ function GetStartedScreen({ onNext }: { onNext: () => void }) {
           <div className="w-1.5 h-1.5 bg-muted-foreground/30 rounded-full" />
           <div className="w-6 h-1.5 bg-primary rounded-full" />
           <div className="w-1.5 h-1.5 bg-muted-foreground/30 rounded-full" />
-          <div className="w-1.5 h-1.5 bg-muted-foreground/30 rounded-full" />
         </div>
         <Button
           onClick={onNext}
@@ -93,14 +83,21 @@ function GetStartedScreen({ onNext }: { onNext: () => void }) {
   );
 }
 
-function TermsScreen({ onNext }: { onNext: () => void }) {
+function TermsScreen({ onAccept }: { onAccept: () => void }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [accepted, setAccepted] = useState(false);
+  const [, setLocation] = useLocation();
 
   const handleScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
     if (el.scrollTop + el.clientHeight >= el.scrollHeight - 20) setAccepted(true);
+  };
+
+  const handleAccept = () => {
+    localStorage.setItem(ONBOARDING_KEY, "done");
+    onAccept();
+    setLocation("/login");
   };
 
   return (
@@ -152,10 +149,9 @@ function TermsScreen({ onNext }: { onNext: () => void }) {
           <div className="w-1.5 h-1.5 bg-muted-foreground/30 rounded-full" />
           <div className="w-1.5 h-1.5 bg-muted-foreground/30 rounded-full" />
           <div className="w-6 h-1.5 bg-primary rounded-full" />
-          <div className="w-1.5 h-1.5 bg-muted-foreground/30 rounded-full" />
         </div>
         <Button
-          onClick={onNext}
+          onClick={handleAccept}
           disabled={!accepted}
           className="w-full bg-gradient-to-r from-primary to-violet-500 hover:opacity-90 transition-opacity shadow-lg shadow-primary/20 text-base h-12 rounded-xl font-semibold disabled:opacity-40"
         >
@@ -166,97 +162,11 @@ function TermsScreen({ onNext }: { onNext: () => void }) {
   );
 }
 
-function ContinueWithEmailScreen({ onFinish }: { onFinish: () => void }) {
-  const [email, setEmail] = useState("");
-  const [error, setError] = useState("");
-  const [, setLocation] = useLocation();
-
-  const handleContinue = () => {
-    const result = gmailSchema.safeParse(email);
-    if (!result.success) {
-      setError(result.error.errors[0].message);
-      return;
-    }
-    sessionStorage.setItem(EMAIL_KEY, email);
-    localStorage.setItem(ONBOARDING_KEY, "done");
-    onFinish();
-    setLocation("/login");
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") handleContinue();
-  };
-
-  return (
-    <div className="flex flex-col h-full px-6 py-8">
-      <div className="flex-1 flex flex-col justify-center gap-8">
-        <div className="text-center">
-          <div className="w-16 h-16 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center mx-auto mb-4">
-            <Mail className="w-8 h-8 text-primary" />
-          </div>
-          <h2 className="text-2xl font-bold text-foreground">Continue with Email</h2>
-          <p className="text-muted-foreground text-sm mt-2">Enter your Gmail address to get started. Only Google accounts are supported.</p>
-        </div>
-
-        <div className="space-y-3">
-          <div className="relative">
-            <Input
-              type="email"
-              placeholder="you@gmail.com"
-              value={email}
-              onChange={e => { setEmail(e.target.value); setError(""); }}
-              onKeyDown={handleKeyDown}
-              className="bg-card/60 border-border focus:border-primary transition-colors h-12 rounded-xl text-base pr-4"
-              autoFocus
-              autoComplete="email"
-            />
-          </div>
-          {error && (
-            <p className="text-xs text-destructive flex items-center gap-1.5 px-1">
-              <span>⚠</span> {error}
-            </p>
-          )}
-          <div className="flex items-start gap-2 px-1">
-            <Shield className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
-            <p className="text-xs text-muted-foreground">We only accept Gmail addresses to keep ElhamChat secure and verified.</p>
-          </div>
-        </div>
-      </div>
-
-      <div className="pt-4 space-y-3">
-        <div className="flex gap-1.5 justify-center mb-2">
-          <div className="w-1.5 h-1.5 bg-muted-foreground/30 rounded-full" />
-          <div className="w-1.5 h-1.5 bg-muted-foreground/30 rounded-full" />
-          <div className="w-1.5 h-1.5 bg-muted-foreground/30 rounded-full" />
-          <div className="w-6 h-1.5 bg-primary rounded-full" />
-        </div>
-        <Button
-          onClick={handleContinue}
-          disabled={!email.trim()}
-          className="w-full bg-gradient-to-r from-primary to-violet-500 hover:opacity-90 transition-opacity shadow-lg shadow-primary/20 text-base h-12 rounded-xl font-semibold disabled:opacity-40"
-        >
-          Continue
-          <ChevronRight className="w-4 h-4 ml-1" />
-        </Button>
-        <p className="text-center text-xs text-muted-foreground">
-          Already have an account?{" "}
-          <button
-            onClick={() => { localStorage.setItem(ONBOARDING_KEY, "done"); onFinish(); setLocation("/login"); }}
-            className="text-primary hover:underline font-medium"
-          >
-            Sign in
-          </button>
-        </p>
-      </div>
-    </div>
-  );
-}
-
 export function isOnboardingDone(): boolean {
   return localStorage.getItem(ONBOARDING_KEY) === "done";
 }
 
-const STEPS = ["splash", "getstarted", "terms", "email"] as const;
+const STEPS = ["splash", "getstarted", "terms"] as const;
 
 export default function OnboardingFlow() {
   const [step, setStep] = useState(0);
@@ -283,8 +193,7 @@ export default function OnboardingFlow() {
       >
         {step === 0 && <SplashScreen onNext={advance} />}
         {step === 1 && <GetStartedScreen onNext={advance} />}
-        {step === 2 && <TermsScreen onNext={advance} />}
-        {step === 3 && <ContinueWithEmailScreen onFinish={() => {}} />}
+        {step === 2 && <TermsScreen onAccept={() => {}} />}
       </div>
     </div>
   );
