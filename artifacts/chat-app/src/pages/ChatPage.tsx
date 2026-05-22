@@ -11,7 +11,7 @@ import {
   getListConversationsQueryKey,
 } from "@workspace/api-client-react";
 import type { Message } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSocket } from "@/contexts/SocketContext";
 import { AppLayout } from "@/components/AppLayout";
@@ -31,6 +31,20 @@ import { useFileUpload } from "@/hooks/use-file-upload";
 
 type ReactionMap = Record<string, { count: number; userIds: number[] }>;
 type MessageWithExtras = Message & { reactions?: ReactionMap; isDelivered?: boolean };
+
+interface CallRecord {
+  _type: "call";
+  id: number;
+  callId: string;
+  callerId: number;
+  receiverId: number;
+  type: "voice" | "video";
+  status: "missed" | "completed" | "rejected" | "ongoing";
+  duration: number | null;
+  createdAt: string;
+}
+
+type TimelineItem = (MessageWithExtras & { _type: "message" }) | CallRecord;
 
 // ---------- helpers ----------
 
@@ -56,6 +70,14 @@ function formatAudioTime(t: number): string {
   const m = Math.floor(t / 60);
   const s = Math.floor(t % 60);
   return `${m}:${s.toString().padStart(2, "0")}`;
+}
+
+function formatCallDuration(secs: number): string {
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  if (m >= 60) return `${Math.floor(m / 60)}h ${m % 60}m`;
+  if (m > 0) return `${m}m ${s > 0 ? `${s}s` : ""}`.trim();
+  return `${s}s`;
 }
 
 function getFileUrl(path: string | null | undefined): string {
@@ -512,6 +534,60 @@ function LocationPicker({ onConfirm, onCancel }: { onConfirm: (lat: number, lng:
   );
 }
 
+// ---------- call bubble ----------
+
+function CallBubble({
+  call, currentUserId, onCallBack, isInCall,
+}: {
+  call: CallRecord;
+  currentUserId: number;
+  onCallBack: (type: "voice" | "video") => void;
+  isInCall: boolean;
+}) {
+  const isMissedForMe = call.status === "missed" && call.receiverId === currentUserId;
+  const isMine = call.callerId === currentUserId;
+
+  let label: string;
+  if (call.status === "missed") {
+    label = isMine ? "No answer" : "Missed call";
+  } else if (call.status === "rejected") {
+    label = isMine ? "Call declined" : "You declined";
+  } else if (call.status === "completed") {
+    const dur = call.duration != null ? formatCallDuration(call.duration) : null;
+    label = `${call.type === "video" ? "Video" : "Voice"} call${dur ? ` · ${dur}` : ""}`;
+  } else {
+    label = `${call.type === "video" ? "Video" : "Voice"} call`;
+  }
+
+  return (
+    <div className="flex justify-center my-2 px-4">
+      <button
+        disabled={isInCall}
+        onClick={() => onCallBack(call.type)}
+        title={`Call back (${call.type})`}
+        className={`group flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-medium border transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+          isMissedForMe
+            ? "bg-red-500/10 border-red-500/20 text-red-500 hover:bg-red-500/15"
+            : "bg-muted/60 border-border text-muted-foreground hover:bg-muted"
+        }`}
+      >
+        {call.type === "video" ? (
+          <VideoIcon className="w-3.5 h-3.5 flex-shrink-0" />
+        ) : (
+          <Phone className="w-3.5 h-3.5 flex-shrink-0" />
+        )}
+        <span>{label}</span>
+        <span className="opacity-40 mx-0.5">·</span>
+        <span className="opacity-60">{format(new Date(call.createdAt), "HH:mm")}</span>
+        <span className="hidden group-hover:inline-flex items-center gap-1 ml-1 opacity-70 not-disabled:block">
+          <Phone className="w-3 h-3" />
+          Call back
+        </span>
+      </button>
+    </div>
+  );
+}
+
 // ---------- main component ----------
 
 export default function ChatPage() {
@@ -555,6 +631,19 @@ export default function ChatPage() {
     undefined,
     { query: { enabled: !!friendId, queryKey: getGetMessagesQueryKey(friendId) } },
   );
+
+  const { data: callHistory, refetch: refetchCalls } = useQuery({
+    queryKey: ["calls", friendId],
+    queryFn: async () => {
+      const res = await fetch(`/api/calls/${friendId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return [] as Omit<CallRecord, "_type">[];
+      return (await res.json()) as Omit<CallRecord, "_type">[];
+    },
+    enabled: !!friendId && !!token,
+    staleTime: 0,
+  });
 
   const sendMessage = useSendMessage();
   const markRead = useMarkMessagesRead();
@@ -800,17 +889,30 @@ export default function ChatPage() {
     } catch { /* silent */ }
   }, [token]);
 
-  // Group messages by day
-  const grouped: { day: string; messages: MessageWithExtras[] }[] = [];
+  // Merge messages + call records into a sorted timeline grouped by day
+  const timeline: TimelineItem[] = [];
   if (messages) {
-    let lastDay = "";
     for (const msg of messages as MessageWithExtras[]) {
-      const day = formatDayLabel(msg.createdAt);
+      timeline.push({ ...msg, _type: "message" });
+    }
+  }
+  if (callHistory) {
+    for (const call of callHistory) {
+      timeline.push({ ...call, _type: "call" } as CallRecord);
+    }
+  }
+  timeline.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+
+  const grouped: { day: string; items: TimelineItem[] }[] = [];
+  {
+    let lastDay = "";
+    for (const item of timeline) {
+      const day = formatDayLabel(item.createdAt);
       if (day !== lastDay) {
-        grouped.push({ day, messages: [msg] });
+        grouped.push({ day, items: [item] });
         lastDay = day;
       } else {
-        grouped[grouped.length - 1].messages.push(msg);
+        grouped[grouped.length - 1].items.push(item);
       }
     }
   }
@@ -820,6 +922,16 @@ export default function ChatPage() {
   const busy = isUploading || sendMessage.isPending;
   const { initiateCall, callState } = useCall();
   const isInCall = callState.status !== "idle";
+
+  // Refetch call history whenever a call ends
+  const prevCallStatusRef = useRef<string>(callState.status);
+  useEffect(() => {
+    if (prevCallStatusRef.current !== "idle" && callState.status === "idle") {
+      const t = setTimeout(() => refetchCalls(), 1000);
+      return () => clearTimeout(t);
+    }
+    prevCallStatusRef.current = callState.status;
+  }, [callState.status, refetchCalls]);
 
   const handleVoiceCall = () => {
     if (!friend || isInCall) return;
@@ -886,7 +998,7 @@ export default function ChatPage() {
             </div>
           )}
 
-          {grouped.map(({ day, messages: dayMsgs }) => (
+          {grouped.map(({ day, items }) => (
             <div key={day}>
               <div className="flex items-center gap-3 my-4">
                 <div className="flex-1 h-px bg-border" />
@@ -894,7 +1006,22 @@ export default function ChatPage() {
                 <div className="flex-1 h-px bg-border" />
               </div>
 
-              {dayMsgs.map((msg) => {
+              {items.map((item) => {
+                if (item._type === "call") {
+                  return (
+                    <CallBubble
+                      key={`call-${item.callId}`}
+                      call={item}
+                      currentUserId={user!.id}
+                      onCallBack={(type) => {
+                        if (!friend || isInCall) return;
+                        initiateCall(friendId, { userId: friendId, displayName: friend.displayName, avatarUrl: friend.avatarUrl }, type);
+                      }}
+                      isInCall={isInCall}
+                    />
+                  );
+                }
+                const msg = item;
                 const isMine = msg.senderId === user?.id;
                 const isHovered = hoveredMessageId === msg.id;
                 const msgReactions = reactions[msg.id] ?? msg.reactions ?? {};
