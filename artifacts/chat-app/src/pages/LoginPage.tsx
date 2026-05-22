@@ -12,20 +12,27 @@ import { useToast } from "@/hooks/use-toast";
 import { FeedbackButton } from "@/components/FeedbackModal";
 
 const loginSchema = z.object({
-  email: z.string().email("Enter a valid email"),
+  email: z
+    .string()
+    .email("Enter a valid email")
+    .refine((e) => e.toLowerCase().endsWith("@gmail.com"), "Only Gmail addresses (@gmail.com) are supported"),
   password: z.string().min(1, "Password is required"),
 });
 
 type LoginForm = z.infer<typeof loginSchema>;
+
+const ONBOARDING_EMAIL_KEY = "elhamchat_onboarding_email";
 
 export default function LoginPage() {
   const { login } = useAuth();
   const { toast } = useToast();
   const loginMutation = useLogin();
 
+  const prefilledEmail = sessionStorage.getItem(ONBOARDING_EMAIL_KEY) ?? "";
+
   const form = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: "", password: "" },
+    defaultValues: { email: prefilledEmail, password: "" },
   });
 
   const onSubmit = (data: LoginForm) => {

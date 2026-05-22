@@ -10,6 +10,7 @@ import { ActiveCallScreen } from "@/components/ActiveCallScreen";
 import NotFound from "@/pages/not-found";
 import LoginPage from "@/pages/LoginPage";
 import RegisterPage from "@/pages/RegisterPage";
+import OnboardingFlow, { isOnboardingDone } from "@/pages/onboarding/OnboardingFlow";
 import HomePage from "@/pages/HomePage";
 import ChatPage from "@/pages/ChatPage";
 import GroupChatPage from "@/pages/GroupChatPage";
@@ -68,12 +69,21 @@ function AdminRoute() {
 function PublicRoute({ component: Component }: { component: React.ComponentType }) {
   const { user, token } = useAuth();
   if (token && user) return <Redirect to="/" />;
+  if (!isOnboardingDone()) return <Redirect to="/onboarding" />;
   return <Component />;
+}
+
+function OnboardingRoute() {
+  const { user, token } = useAuth();
+  if (token && user) return <Redirect to="/" />;
+  if (isOnboardingDone()) return <Redirect to="/login" />;
+  return <OnboardingFlow />;
 }
 
 function Router() {
   return (
     <Switch>
+      <Route path="/onboarding" component={OnboardingRoute} />
       <Route path="/login" component={() => <PublicRoute component={LoginPage} />} />
       <Route path="/register" component={() => <PublicRoute component={RegisterPage} />} />
       <Route path="/verify-email" component={VerifyEmailRoute} />
