@@ -1,14 +1,14 @@
 import nodemailer from "nodemailer";
 
-const SMTP_HOST = process.env.SMTP_HOST;
-const SMTP_PORT = Number(process.env.SMTP_PORT ?? "587");
-const SMTP_USER = process.env.SMTP_USER;
-const SMTP_PASS = process.env.SMTP_PASS;
-const SMTP_FROM = process.env.SMTP_FROM ?? (SMTP_USER ? `ElhamChat <${SMTP_USER}>` : "ElhamChat <noreply@elhamchat.app>");
+const SMTP_HOST = "smtp.gmail.com";
+const SMTP_PORT = 587;
+const SMTP_USER = "elhamzaree95@gmail.com";
+const SMTP_PASS = (process.env.SMTP_PASS ?? "").replace(/ /g, "");
+const SMTP_FROM = `ElhamChat <${SMTP_USER}>`;
 const APP_NAME = "ElhamChat";
 
 function isEmailConfigured(): boolean {
-  return !!(SMTP_HOST && SMTP_USER && SMTP_PASS);
+  return SMTP_PASS.length === 16;
 }
 
 function createTransporter() {
