@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useLocation } from "wouter";
+import { Redirect } from "wouter";
 import { Zap, MessageCircle, Shield, Zap as FastIcon, Lock, Globe, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -86,7 +86,6 @@ function GetStartedScreen({ onNext }: { onNext: () => void }) {
 function TermsScreen({ onAccept }: { onAccept: () => void }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [accepted, setAccepted] = useState(false);
-  const [, setLocation] = useLocation();
 
   const handleScroll = () => {
     const el = scrollRef.current;
@@ -97,7 +96,6 @@ function TermsScreen({ onAccept }: { onAccept: () => void }) {
   const handleAccept = () => {
     localStorage.setItem(ONBOARDING_KEY, "done");
     onAccept();
-    setLocation("/login");
   };
 
   return (
@@ -171,6 +169,7 @@ const STEPS = ["splash", "getstarted", "terms"] as const;
 export default function OnboardingFlow() {
   const [step, setStep] = useState(0);
   const [exiting, setExiting] = useState(false);
+  const [done, setDone] = useState(false);
 
   const advance = () => {
     setExiting(true);
@@ -179,6 +178,8 @@ export default function OnboardingFlow() {
       setExiting(false);
     }, 200);
   };
+
+  if (done) return <Redirect to="/login" />;
 
   const stepKey = STEPS[step] ?? "done";
 
@@ -193,7 +194,7 @@ export default function OnboardingFlow() {
       >
         {step === 0 && <SplashScreen onNext={advance} />}
         {step === 1 && <GetStartedScreen onNext={advance} />}
-        {step === 2 && <TermsScreen onAccept={() => {}} />}
+        {step === 2 && <TermsScreen onAccept={() => setDone(true)} />}
       </div>
     </div>
   );
