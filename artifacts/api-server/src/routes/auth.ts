@@ -42,11 +42,15 @@ router.post("/auth/register", async (req, res): Promise<void> => {
     return;
   }
 
-  // Check uniqueness
+  // Check uniqueness — if the account exists but is unverified, delete it and let them re-register
   const [existingEmail] = await db.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
   if (existingEmail) {
-    res.status(409).json({ error: "Email already in use" });
-    return;
+    if (!existingEmail.emailVerified) {
+      await db.delete(usersTable).where(eq(usersTable.id, existingEmail.id));
+    } else {
+      res.status(409).json({ error: "Email already in use" });
+      return;
+    }
   }
 
   const [existingUsername] = await db.select().from(usersTable).where(eq(usersTable.username, username)).limit(1);
@@ -239,7 +243,8 @@ router.post("/auth/verify-email", requireAuth, async (req: AuthRequest, res): Pr
   }
 
   if (user.emailVerified) {
-    res.json({ message: "Email already verified" });
+    const existingToken = signToken({ userId: user.id, email: user.email, role: user.role, emailVerified: true });
+    res.json({ token: existingToken, user: formatUserProfile(user) });
     return;
   }
 
