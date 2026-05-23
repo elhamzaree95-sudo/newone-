@@ -67,7 +67,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem("chatsphere_token", newToken);
     setToken(newToken);
     queryClient.setQueryData(getGetMeQueryKey(), newUser);
-    setLocation("/");
+    if (!newUser.emailVerified) {
+      setLocation("/verify-email");
+    } else {
+      setLocation("/");
+    }
   };
 
   const logout = () => {
