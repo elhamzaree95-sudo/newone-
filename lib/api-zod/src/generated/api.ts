@@ -78,6 +78,10 @@ export const LoginResponse = zod.object({
     isOnline: zod.boolean().optional(),
     lastSeen: zod.string().nullish(),
     createdAt: zod.string(),
+    emailVerified: zod.boolean().optional(),
+    role: zod.string().optional(),
+    isBanned: zod.boolean().optional(),
+    isMuted: zod.boolean().optional(),
   }),
 });
 
@@ -102,6 +106,10 @@ export const GetMeResponse = zod.object({
   isOnline: zod.boolean().optional(),
   lastSeen: zod.string().nullish(),
   createdAt: zod.string(),
+  emailVerified: zod.boolean().optional(),
+  role: zod.string().optional(),
+  isBanned: zod.boolean().optional(),
+  isMuted: zod.boolean().optional(),
 });
 
 /**
@@ -123,6 +131,10 @@ export const UpdateProfileResponse = zod.object({
   isOnline: zod.boolean().optional(),
   lastSeen: zod.string().nullish(),
   createdAt: zod.string(),
+  emailVerified: zod.boolean().optional(),
+  role: zod.string().optional(),
+  isBanned: zod.boolean().optional(),
+  isMuted: zod.boolean().optional(),
 });
 
 /**
@@ -166,6 +178,10 @@ export const GetUserByIdResponse = zod.object({
   isOnline: zod.boolean().optional(),
   lastSeen: zod.string().nullish(),
   createdAt: zod.string(),
+  emailVerified: zod.boolean().optional(),
+  role: zod.string().optional(),
+  isBanned: zod.boolean().optional(),
+  isMuted: zod.boolean().optional(),
 });
 
 /**
@@ -402,6 +418,10 @@ export const GetConversationResponse = zod.object({
     isOnline: zod.boolean().optional(),
     lastSeen: zod.string().nullish(),
     createdAt: zod.string(),
+    emailVerified: zod.boolean().optional(),
+    role: zod.string().optional(),
+    isBanned: zod.boolean().optional(),
+    isMuted: zod.boolean().optional(),
   }),
 });
 

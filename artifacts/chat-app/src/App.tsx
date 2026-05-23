@@ -50,7 +50,7 @@ function ProtectedRoute({ component: Component }: { component: React.ComponentTy
   const { user, isLoading, token } = useAuth();
   if (isLoading) return <LoadingScreen />;
   if (!token || !user) return <Redirect to="/login" />;
-  if (!(user as any).emailVerified) return <Redirect to="/verify-email" />;
+  if (!user.emailVerified) return <Redirect to="/verify-email" />;
   return <Component />;
 }
 
@@ -72,7 +72,7 @@ function AdminRoute() {
 function PublicRoute({ component: Component }: { component: React.ComponentType }) {
   const { user, token } = useAuth();
   if (token && user) {
-    if (!(user as any).emailVerified) return <Redirect to="/verify-email" />;
+    if (!user.emailVerified) return <Redirect to="/verify-email" />;
     return <Redirect to="/" />;
   }
   if (!isOnboardingDone()) return <Redirect to="/onboarding" />;

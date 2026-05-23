@@ -66,6 +66,10 @@ export interface UserProfile {
   /** @nullable */
   lastSeen?: string | null;
   createdAt: string;
+  emailVerified?: boolean;
+  role?: string;
+  isBanned?: boolean;
+  isMuted?: boolean;
 }
 
 export interface AuthResponse {

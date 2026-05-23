@@ -822,6 +822,14 @@ components:
           type: ["string", "null"]
         createdAt:
           type: string
+        emailVerified:
+          type: boolean
+        role:
+          type: string
+        isBanned:
+          type: boolean
+        isMuted:
+          type: boolean
 
     UserSummary:
       type: object
