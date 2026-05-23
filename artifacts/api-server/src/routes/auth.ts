@@ -269,6 +269,45 @@ router.post("/auth/verify-email", requireAuth, async (req: AuthRequest, res): Pr
   res.json({ token: newToken, user: formatUserProfile(updated) });
 });
 
+// PATCH /auth/me/email  — update email while unverified
+router.patch("/auth/me/email", requireAuth, async (req: AuthRequest, res): Promise<void> => {
+  const { email } = req.body;
+  if (!email || typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    res.status(400).json({ error: "Please enter a valid email address" });
+    return;
+  }
+
+  if (isDisposableEmail(email)) {
+    res.status(400).json({ error: "Disposable or temporary email addresses are not allowed." });
+    return;
+  }
+
+  const normalised = email.trim().toLowerCase();
+
+  // Check not already taken by another account
+  const [existing] = await db.select().from(usersTable).where(eq(usersTable.email, normalised)).limit(1);
+  if (existing && existing.id !== req.userId) {
+    res.status(409).json({ error: "That email is already in use by another account." });
+    return;
+  }
+
+  const otp = generateOTP();
+  const otpExpires = new Date(Date.now() + 10 * 60 * 1000);
+
+  const [user] = await db
+    .update(usersTable)
+    .set({ email: normalised, emailVerified: false, emailVerificationToken: otp, emailVerificationExpires: otpExpires })
+    .where(eq(usersTable.id, req.userId!))
+    .returning();
+
+  await sendVerificationEmail(normalised, otp, user.displayName).catch((err) => {
+    console.error("Failed to send verification email:", err.message);
+  });
+
+  const newToken = signToken({ userId: user.id, email: user.email, role: user.role, emailVerified: false });
+  res.json({ token: newToken, user: formatUserProfile(user) });
+});
+
 // POST /auth/forgot-password
 const forgotPasswordAttemptMap = new Map<string, { count: number; resetAt: number }>();
 
